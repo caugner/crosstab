@@ -14,9 +14,10 @@ import {
   groupTabs,
   PER_WINDOW_GROUPINGS,
   SORTERS,
+  windowLabel,
 } from "./lib/grouping.js";
 import { assignColumns, columnCount, rankTabs } from "./lib/layout.js";
-import { planMirror } from "./lib/merge.js";
+import { canMergeWindows, planMirror } from "./lib/merge.js";
 import { preserveFocus } from "./focus.js";
 import { readChoice, readFlag } from "./lib/settings.js";
 import {
@@ -33,7 +34,9 @@ import {
   onTabDataChanged,
   prepareMerge,
   prepareMirror,
+  prepareWindowMerge,
   runMerge,
+  showMovedView,
   undoMerge,
 } from "./tabs.js";
 
@@ -44,8 +47,12 @@ const RELOAD_MAX_WAIT = 1000;
 /** Search results are announced once typing pauses, then cleared. */
 const STATUS_DELAY = 500;
 const STATUS_DURATION = 5000;
+/** Keep in sync with `::view-transition-group(*)` in view.css. */
+const MERGE_DURATION = 500;
 /** `sessionStorage` key of the layout before the last merge. */
 const UNDO_KEY = "mergeUndo";
+/** Identifies drags of window cards, as other drags carry no such type. */
+const WINDOW_DRAG_TYPE = "application/x-crosstab-window";
 
 const state = {
   groupBy: readChoice(localStorage, "groupBy", Object.keys(GROUPINGS)),
@@ -103,14 +110,25 @@ const $customize = byId("customize", HTMLButtonElement);
 const $customizePanel = byId("customize-panel", HTMLElement);
 const $reorganise = byId("reorganise", HTMLButtonElement);
 const $reorganiseMenu = byId("reorganise-menu", HTMLElement);
-const $reorganiseItems = [...$reorganiseMenu.querySelectorAll("button")];
 const $merge = byId("merge", HTMLButtonElement);
 const $mergeGroups = byId("merge-groups", HTMLButtonElement);
 const $mirror = byId("mirror", HTMLButtonElement);
 const $undoMerge = byId("undo-merge", HTMLButtonElement);
+const $mergeMenu = byId("merge-menu", HTMLElement);
+const $mergeMenuTitle = byId("merge-menu-title", HTMLElement);
+const $mergeMenuItems = byId("merge-menu-items", HTMLElement);
+
+/** The window whose card is being dragged; cards are not re-rendered meanwhile. */
+let dragSourceId = /** @type {number | null} */ (null);
+/** Set while merging one window into another, which then renders once, animated. */
+let merging = false;
+let renderPending = false;
+/** The window whose "Merge into" menu is open. */
+let mergeMenuSourceId = /** @type {number | null} */ (null);
 
 let latestLoad = 0;
-async function load() {
+/** @param {() => void} [show] Renders the loaded data. */
+async function load(show = render) {
   const current = ++latestLoad;
   let data;
   try {
@@ -126,7 +144,7 @@ async function load() {
   }
   state.data = data;
   updateSuggestions();
-  render();
+  show();
 }
 
 let pending = 0;
@@ -258,6 +276,118 @@ async function mirrorGrouping() {
   await runMerge(plan);
 }
 
+/**
+ * Windows the given window can be merged into, in window order.
+ *
+ * @param {number} sourceId
+ */
+function mergeTargets(sourceId) {
+  const { layout } = state.data;
+  return layout.filter((win) => canMergeWindows(layout, sourceId, win.id));
+}
+
+/** @param {number} windowId */
+function windowName(windowId) {
+  return `Window ${(state.data.windowOrder.get(windowId) ?? 0) + 1}`;
+}
+
+/**
+ * @param {number} sourceId
+ * @param {number} targetId
+ */
+async function mergeWindowInto(sourceId, targetId) {
+  const plan = await prepareWindowMerge(sourceId, targetId);
+  if (!plan.windowCount) {
+    // E.g. a window closed meanwhile.
+    scheduleLoad();
+    return;
+  }
+  const groups = plan.groupCount ? `, ${plural(plan.groupCount, "group")}` : "";
+  const question = `Move ${windowName(sourceId)} (${plural(plan.shownTabCount, "tab")}${groups}) into ${windowName(targetId)}?`;
+  if (!confirm(question)) {
+    return;
+  }
+  sessionStorage.setItem(UNDO_KEY, JSON.stringify(plan.snapshot));
+  updateMergeButtons();
+  // Rendered once at the end, rather than in steps as tabs move.
+  merging = true;
+  try {
+    await runMerge(plan);
+  } finally {
+    merging = false;
+    renderPending = false;
+    // Superseded by the load below.
+    clearTimeout(pending);
+    pending = 0;
+  }
+  if (canAnimate()) {
+    await showMovedView(plan);
+    await load(() => animateMerge(sourceId, targetId, renderFresh));
+  } else {
+    // First, so a moved view never shows the cards from before the merge.
+    await load(renderFresh);
+    await showMovedView(plan);
+  }
+}
+
+/** Like view.css, animate only without a reduced-motion preference. */
+function canAnimate() {
+  return (
+    "startViewTransition" in document &&
+    matchMedia("(prefers-reduced-motion: no-preference)").matches
+  );
+}
+
+/**
+ * Runs the update as a view transition in which the source card flows into
+ * the target card, and the other cards slide to their new places.
+ *
+ * @param {number} sourceId
+ * @param {number} targetId
+ * @param {() => void} update
+ */
+function animateMerge(sourceId, targetId, update) {
+  const $source = $cards.querySelector(`.card[data-window-id="${sourceId}"]`);
+  if (!canAnimate() || !($source instanceof HTMLElement)) {
+    update();
+    return;
+  }
+  const from = $source.getBoundingClientRect();
+  $source.style.viewTransitionName = "merge-source";
+  const transition = document.startViewTransition(update);
+  transition.ready
+    .then(() => {
+      const to = $cards
+        .querySelector(`.card[data-window-id="${targetId}"]`)
+        ?.getBoundingClientRect();
+      if (!to) {
+        return;
+      }
+      const timing = {
+        duration: MERGE_DURATION,
+        easing: "ease-in-out",
+        fill: /** @type {const} */ ("both"),
+      };
+      document.documentElement.animate(
+        {
+          transform: [
+            `translate(${from.left}px, ${from.top}px)`,
+            `translate(${to.left}px, ${to.top}px)`,
+          ],
+          width: [`${from.width}px`, `${to.width}px`],
+          height: [`${from.height}px`, `${to.height}px`],
+        },
+        { ...timing, pseudoElement: "::view-transition-group(merge-source)" },
+      );
+      document.documentElement.animate(
+        { opacity: [1, 0] },
+        { ...timing, pseudoElement: "::view-transition-old(merge-source)" },
+      );
+    })
+    // E.g. skipped because the page is hidden; the update still applies.
+    .catch(() => {});
+}
+
 async function undoLastMerge() {
   const saved = sessionStorage.getItem(UNDO_KEY);
   if (saved === null) {
@@ -327,6 +457,11 @@ function cardsFocused() {
  * and rows their order, so a target never moves under the pointer or caret.
  */
 function render({ fresh = false } = {}) {
+  // Replacing the dragged card would end the drag without a `dragend`.
+  if (dragSourceId !== null || merging) {
+    renderPending = true;
+    return;
+  }
   const { data, groupBy, sortBy, expanded } = state;
   $cards.dataset.groupBy = groupBy;
   const gap = parseFloat(getComputedStyle($cards).columnGap) || 0;
@@ -400,9 +535,21 @@ function render({ fresh = false } = {}) {
         onClose: orReload(closeTabs),
         onCloseCopies: closeCopies,
         onToggle: toggleExpanded,
+        mergeSource:
+          groupBy === "window"
+            ? (bucket) => {
+                const windowId = Number(bucket.key);
+                return mergeTargets(windowId).length ? windowId : undefined;
+              }
+            : null,
+        mergeMenu: $mergeMenu,
+        onMergeMenu: openMergeMenu,
       },
     ),
   );
+  if (mergeMenuSourceId !== null) {
+    mergeButtonOf(mergeMenuSourceId)?.setAttribute("aria-expanded", "true");
+  }
 }
 
 function renderFresh() {
@@ -501,41 +648,114 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-// Firefox lacks CSS anchor positioning before 147, so align the menu manually.
-$reorganiseMenu.addEventListener("beforetoggle", (event) => {
-  if (/** @type {ToggleEvent} */ (event).newState === "open") {
-    const rect = $reorganise.getBoundingClientRect();
-    $reorganiseMenu.style.top = `${rect.bottom + 4}px`;
-    $reorganiseMenu.style.right = `${document.documentElement.clientWidth - rect.right}px`;
-  }
-});
-$reorganiseMenu.addEventListener("toggle", (event) => {
-  const open = /** @type {ToggleEvent} */ (event).newState === "open";
-  $reorganise.setAttribute("aria-expanded", String(open));
-  if (open) {
-    $reorganiseItems.find(($item) => !$item.hidden)?.focus();
-  }
-});
-$reorganiseMenu.addEventListener("keydown", (event) => {
-  if (event.key === "Tab") {
-    // Tab continues from the button, even if a click opened the menu.
-    $reorganise.focus();
-    $reorganiseMenu.hidePopover();
+/**
+ * Aligns the menu below the button, focuses its first item when opened, and
+ * moves focus between items with the arrow keys.
+ *
+ * @param {HTMLElement} $menu
+ * @param {() => HTMLButtonElement | null} button The button, which re-rendering may replace.
+ */
+function setUpMenu($menu, button) {
+  // Firefox lacks CSS anchor positioning before 147, so align the menu manually.
+  // Unlike `toggle`, `beforetoggle` is synchronous, so the button is the right one.
+  $menu.addEventListener("beforetoggle", (event) => {
+    const open = /** @type {ToggleEvent} */ (event).newState === "open";
+    const $button = button();
+    $button?.setAttribute("aria-expanded", String(open));
+    if (open && $button) {
+      const rect = $button.getBoundingClientRect();
+      $menu.style.top = `${rect.bottom + 4}px`;
+      $menu.style.right = `${document.documentElement.clientWidth - rect.right}px`;
+    }
+  });
+  const items = () =>
+    [...$menu.querySelectorAll("button")].filter(($item) => !$item.hidden);
+  $menu.addEventListener("toggle", (event) => {
+    if (/** @type {ToggleEvent} */ (event).newState === "open") {
+      items()[0]?.focus();
+    }
+  });
+  $menu.addEventListener("keydown", (event) => {
+    if (event.key === "Tab" || event.key === "Escape") {
+      // Tab continues from the button, even if a click opened the menu.
+      event.preventDefault();
+      button()?.focus();
+      $menu.hidePopover();
+      return;
+    }
+    const $items = items();
+    const index = $items.findIndex(($item) => $item === document.activeElement);
+    const next = {
+      ArrowDown: (index + 1) % $items.length,
+      ArrowUp: (index - 1 + $items.length) % $items.length,
+      Home: 0,
+      End: $items.length - 1,
+    }[event.key];
+    if (next === undefined) {
+      return;
+    }
+    event.preventDefault();
+    $items[next].focus();
+  });
+}
+setUpMenu($reorganiseMenu, () => $reorganise);
+
+/** @param {number} windowId */
+function mergeButtonOf(windowId) {
+  return /** @type {HTMLButtonElement | null} */ (
+    $cards.querySelector(`button[data-focus-key="merge-into:${windowId}"]`)
+  );
+}
+
+/**
+ * Runs before the button toggles the menu, which it targets.
+ *
+ * @param {number} sourceId
+ * @param {MouseEvent} event
+ */
+function openMergeMenu(sourceId, event) {
+  if (mergeMenuSourceId === sourceId) {
     return;
   }
-  const items = $reorganiseItems.filter(($item) => !$item.hidden);
-  const index = items.findIndex(($item) => $item === document.activeElement);
-  const next = {
-    ArrowDown: (index + 1) % items.length,
-    ArrowUp: (index - 1 + items.length) % items.length,
-    Home: 0,
-    End: items.length - 1,
-  }[event.key];
-  if (next === undefined) {
+  if (mergeMenuSourceId !== null) {
+    // Open for another window, so the toggle would close it.
+    event.preventDefault();
+    $mergeMenu.hidePopover();
+    fillMergeMenu(sourceId);
+    $mergeMenu.showPopover();
     return;
   }
-  event.preventDefault();
-  items[next].focus();
+  fillMergeMenu(sourceId);
+}
+
+/** @param {number} sourceId */
+function fillMergeMenu(sourceId) {
+  mergeMenuSourceId = sourceId;
+  $mergeMenuTitle.textContent = `Merge ${windowName(sourceId)} into`;
+  $mergeMenuItems.replaceChildren(
+    ...mergeTargets(sourceId).map((target) => {
+      const label = windowLabel(target.id, target.incognito, state.data);
+      const $item = el("button", {
+        type: "button",
+        textContent: label,
+      });
+      $item.setAttribute("role", "menuitem");
+      $item.addEventListener("click", () => {
+        mergeButtonOf(sourceId)?.focus();
+        $mergeMenu.hidePopover();
+        mergeWindowInto(sourceId, target.id).catch(reportError);
+      });
+      return $item;
+    }),
+  );
+}
+setUpMenu($mergeMenu, () =>
+  mergeMenuSourceId === null ? null : mergeButtonOf(mergeMenuSourceId),
+);
+$mergeMenu.addEventListener("beforetoggle", (event) => {
+  if (/** @type {ToggleEvent} */ (event).newState === "closed") {
+    mergeMenuSourceId = null;
+  }
 });
 for (const [$item, asGroups] of /** @type {const} */ ([
   [$merge, false],
@@ -554,11 +774,101 @@ $undoMerge.addEventListener("click", () => {
   undoLastMerge().catch(reportError);
 });
 
+/**
+ * The window card under a drag event, if the dragged window can merge into it.
+ *
+ * @param {DragEvent} event
+ */
+function dropTarget(event) {
+  if (
+    dragSourceId === null ||
+    !event.dataTransfer?.types.includes(WINDOW_DRAG_TYPE) ||
+    !(event.target instanceof Element)
+  ) {
+    return null;
+  }
+  const $card = event.target.closest(".card[data-window-id]");
+  if (!($card instanceof HTMLElement)) {
+    return null;
+  }
+  const targetId = Number($card.dataset.windowId);
+  return canMergeWindows(state.data.layout, dragSourceId, targetId)
+    ? { $card, targetId }
+    : null;
+}
+
+/** @param {Element | null} $card */
+function markDropTarget($card) {
+  for (const $other of $cards.querySelectorAll(".drop-target")) {
+    if ($other !== $card) {
+      $other.classList.remove("drop-target");
+    }
+  }
+  $card?.classList.add("drop-target");
+}
+
+function endDrag() {
+  if (dragSourceId === null) {
+    return;
+  }
+  dragSourceId = null;
+  markDropTarget(null);
+  $cards.querySelector(".dragging")?.classList.remove("dragging");
+  if (renderPending && !merging) {
+    renderPending = false;
+    render();
+  }
+}
+
+$cards.addEventListener("dragstart", (event) => {
+  // Other drags, e.g. of a favicon, keep their default.
+  const $header =
+    event.target instanceof Element
+      ? event.target.closest(".card-header[draggable='true']")
+      : null;
+  const $card = $header?.closest(".card[data-window-id]");
+  if (!($card instanceof HTMLElement) || !event.dataTransfer) {
+    return;
+  }
+  $mergeMenu.hidePopover();
+  dragSourceId = Number($card.dataset.windowId);
+  event.dataTransfer.setData(WINDOW_DRAG_TYPE, String(dragSourceId));
+  event.dataTransfer.effectAllowed = "move";
+  $card.classList.add("dragging");
+});
+$cards.addEventListener("dragover", (event) => {
+  const target = dropTarget(event);
+  markDropTarget(target?.$card ?? null);
+  if (target && event.dataTransfer) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+  }
+});
+$cards.addEventListener("dragleave", (event) => {
+  if (!$cards.contains(/** @type {Node | null} */ (event.relatedTarget))) {
+    markDropTarget(null);
+  }
+});
+$cards.addEventListener("drop", (event) => {
+  const target = dropTarget(event);
+  const sourceId = dragSourceId;
+  if (!target || sourceId === null) {
+    return;
+  }
+  event.preventDefault();
+  endDrag();
+  mergeWindowInto(sourceId, target.targetId).catch(reportError);
+});
+$cards.addEventListener("dragend", endDrag);
+
 onTabDataChanged(scheduleLoad);
 
 // Time buckets go stale without tab events, so refresh when returning.
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) {
+  if (document.hidden) {
+    // In case a drag ended without `dragend`, so rendering resumes.
+    endDrag();
+  } else {
     scheduleLoad();
   }
 });

@@ -21,20 +21,32 @@ export function groupName(group) {
 
 /** @typedef {Pick<TabData, "windowOrder" | "currentWindowId" | "tabGroups"> & {now?: number}} GroupingContext */
 
+/**
+ * @param {number} windowId
+ * @param {boolean} incognito
+ * @param {Pick<TabData, "windowOrder" | "currentWindowId">} context
+ */
+export function windowLabel(
+  windowId,
+  incognito,
+  { windowOrder, currentWindowId },
+) {
+  const notes = [
+    ...(incognito ? ["Private"] : []),
+    ...(windowId === currentWindowId ? ["Current"] : []),
+  ];
+  const suffix = notes.length ? ` (${notes.join(", ")})` : "";
+  return `Window ${(windowOrder.get(windowId) ?? 0) + 1}${suffix}`;
+}
+
 /** @type {Record<string, (tab: TabInfo, context: GroupingContext) => BucketInfo>} */
 export const GROUPINGS = {
-  window(tab, { windowOrder, currentWindowId }) {
-    const order = windowOrder.get(tab.windowId) ?? 0;
-    const notes = [
-      ...(tab.incognito ? ["Private"] : []),
-      ...(tab.windowId === currentWindowId ? ["Current"] : []),
-    ];
-    const suffix = notes.length ? ` (${notes.join(", ")})` : "";
+  window(tab, context) {
     return {
       key: tab.windowId,
-      label: `Window ${order + 1}${suffix}`,
-      order,
-      current: tab.windowId === currentWindowId,
+      label: windowLabel(tab.windowId, tab.incognito, context),
+      order: context.windowOrder.get(tab.windowId) ?? 0,
+      current: tab.windowId === context.currentWindowId,
     };
   },
   domain(tab) {

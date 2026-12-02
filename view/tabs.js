@@ -3,6 +3,7 @@ import {
   planMerge,
   planMirror,
   planRestore,
+  planWindowMerge,
   snapshotLayout,
 } from "./lib/merge.js";
 
@@ -160,6 +161,47 @@ export async function prepareMirror(parts) {
   };
 }
 
+/**
+ * Plans moving one window's tabs into another.
+ *
+ * @param {number} sourceWindowId
+ * @param {number} targetWindowId
+ */
+export async function prepareWindowMerge(sourceWindowId, targetWindowId) {
+  const [windows, viewTab, groups] = await Promise.all([
+    browser.windows.getAll({ populate: true, windowTypes: ["normal"] }),
+    browser.tabs.getCurrent(),
+    browser.tabGroups.query({}),
+  ]);
+  const plan = planWindowMerge(windows.map(toLayoutWindow), groups, {
+    sourceWindowId,
+    targetWindowId,
+  });
+  const views = (
+    windows.find((win) => win.id === sourceWindowId)?.tabs ?? []
+  ).filter((tab) => tab.url?.startsWith(VIEW_URL)).length;
+  return {
+    ...plan,
+    /** Like the card, without Crosstab views. */
+    shownTabCount: plan.tabCount - views,
+    movedViewTabId:
+      viewTab?.windowId === sourceWindowId ? viewTab.id : undefined,
+  };
+}
+
+/**
+ * Brings this view to the front, if a window merge moved it along.
+ *
+ * @param {{targetWindowId: number, movedViewTabId?: number}} plan
+ */
+export async function showMovedView(plan) {
+  if (plan.movedViewTabId !== undefined) {
+    // A tab moved to another window is not selected there.
+    await browser.tabs.update(plan.movedViewTabId, { active: true });
+    await browser.windows.update(plan.targetWindowId, { focused: true });
+  }
+}
+
 /** @param {{targetWindowId: number, steps: MergeStep[]}} plan */
 export async function runMerge({ targetWindowId: windowId, steps }) {
   for (const step of steps) {
@@ -191,10 +233,10 @@ export async function runMerge({ targetWindowId: windowId, steps }) {
  * @param {LayoutSnapshot} snapshot
  */
 export async function undoMerge(snapshot) {
-  const [windows, currentWindow] = await Promise.all([
-    browser.windows.getAll({ populate: true, windowTypes: ["normal"] }),
-    browser.windows.getCurrent(),
-  ]);
+  const windows = await browser.windows.getAll({
+    populate: true,
+    windowTypes: ["normal"],
+  });
   const liveTabs = new Map(
     windows.flatMap((win) => win.tabs ?? []).map((tab) => [tab.id ?? -1, tab]),
   );
@@ -242,8 +284,11 @@ export async function undoMerge(snapshot) {
       });
     }
   }
-  if (currentWindow.id !== undefined) {
-    await browser.windows.update(currentWindow.id, { focused: true });
+  // Only now, as restoring may have moved this view to another window.
+  const viewTab = await browser.tabs.getCurrent();
+  if (viewTab?.id !== undefined && viewTab.windowId !== undefined) {
+    await browser.tabs.update(viewTab.id, { active: true });
+    await browser.windows.update(viewTab.windowId, { focused: true });
   }
 }
 

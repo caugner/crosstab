@@ -30,6 +30,9 @@ export const PINNED_MODES = ["keep", "allow"];
  * @property {(tabs: TabInfo[]) => void} onClose
  * @property {(tab: TabInfo) => void} onCloseCopies
  * @property {(bucketId: string) => void} onToggle
+ * @property {((bucket: Bucket) => number | undefined) | null} mergeSource The window a card can be merged from, if any.
+ * @property {HTMLElement} mergeMenu The menu each card's merge button toggles.
+ * @property {(windowId: number, event: MouseEvent) => void} onMergeMenu Called before the menu toggles.
  */
 
 /**
@@ -96,11 +99,11 @@ function visuallyHidden(text) {
 
 /** @param {TabInfo} tab */
 function favicon(tab) {
+  // Not lazy, which would leave cached icons blank for a frame on every render.
   const icon = el("img", {
     src: tab.favIconUrl || FALLBACK_ICON,
     alt: "",
     referrerPolicy: "no-referrer",
-    loading: "lazy",
   });
   icon.addEventListener("error", () => (icon.src = FALLBACK_ICON), {
     once: true,
@@ -248,8 +251,10 @@ function pinMarker() {
 /**
  * @param {Bucket} bucket
  * @param {RenderOptions} options
+ * @param {number} [windowId] The window the card can be merged from.
  */
-function cardHeading(bucket, { closePinned, onClose }) {
+function cardHeading(bucket, options, windowId) {
+  const { closePinned, onClose } = options;
   const count = bucket.tabs.length;
   const heading = el("h2");
   if (bucket.color) {
@@ -267,6 +272,11 @@ function cardHeading(bucket, { closePinned, onClose }) {
     visuallyHidden(`, ${count} ${count === 1 ? "tab" : "tabs"}`),
   );
   const header = el("header", { className: "card-header" }, heading);
+  if (windowId !== undefined) {
+    header.draggable = true;
+    header.title = "Drag onto another window to merge";
+    header.append(mergeButton(bucket, windowId, options));
+  }
   const closable = closableTabs(bucket.tabs, closePinned);
   // Outside the heading, which would otherwise include the button's label.
   header.append(
@@ -275,6 +285,25 @@ function cardHeading(bucket, { closePinned, onClose }) {
       : el("span", { className: "n", ariaHidden: "true" }, String(count)),
   );
   return header;
+}
+
+/**
+ * @param {Bucket} bucket
+ * @param {number} windowId
+ * @param {RenderOptions} options
+ */
+function mergeButton(bucket, windowId, { mergeMenu, onMergeMenu }) {
+  const label = `Merge ${bucket.label} into…`;
+  const button = el(
+    "button",
+    { className: "merge-into", title: label, ariaLabel: label },
+    el("span", { className: "merge-icon", ariaHidden: "true" }),
+  );
+  button.popoverTargetElement = mergeMenu;
+  button.setAttribute("aria-haspopup", "menu");
+  button.setAttribute("aria-expanded", "false");
+  button.addEventListener("click", (event) => onMergeMenu(windowId, event));
+  return focusable(button, `merge-into:${windowId}`);
 }
 
 /**
@@ -341,12 +370,18 @@ function cardBody(bucket, expanded, options) {
  */
 function card(bucket, options) {
   const expanded = options.expanded.has(bucket.id);
+  const windowId = options.mergeSource?.(bucket);
   const section = el(
     "section",
     { className: bucket.current ? "card current" : "card" },
-    cardHeading(bucket, options),
+    cardHeading(bucket, options, windowId),
     ...cardBody(bucket, expanded, options),
   );
+  if (windowId !== undefined) {
+    section.dataset.windowId = String(windowId);
+    // Lets the card move and resize smoothly when windows merge.
+    section.style.viewTransitionName = `window-${windowId}`;
+  }
 
   if (isCollapsible(bucket)) {
     const more = el("button", {
