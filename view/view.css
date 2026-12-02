@@ -262,6 +262,8 @@ input[type="search"]::-moz-search-clear-button {
 }
 
 .card {
+  /* Width of the rows' close slots, which the header count is centered over. */
+  --close-slot: 2rem;
   margin-bottom: 1rem;
   padding: 0.75rem;
   border: 1.5px solid transparent;
@@ -301,10 +303,17 @@ input[type="search"]::-moz-search-clear-button {
   white-space: nowrap;
 }
 
+.card-header .n,
+.card .close-all {
+  box-sizing: border-box;
+  min-width: var(--close-slot);
+  text-align: center;
+}
+
 .card-header .n {
   flex: none;
   margin-inline-start: auto;
-  padding: 0.2rem 0.6rem;
+  padding: 0.2rem 0.3rem;
   color: var(--muted);
   font-size: 0.85rem;
 }
@@ -332,13 +341,18 @@ input[type="search"]::-moz-search-clear-button {
   flex: none;
   min-height: 24px;
   margin-inline-start: auto;
-  padding: 0.2rem 0.6rem;
+  padding: 0.2rem 0.3rem;
   border-radius: 999px;
   font-size: 0.85rem;
 }
 
 .card .close-all .n {
+  min-width: 0;
   padding: 0;
+}
+
+.card .close-all:is(:hover, :focus-visible) {
+  padding-inline: 0.6rem;
 }
 
 .card .close-all .action,
@@ -502,8 +516,10 @@ button.dup:hover {
 /* Stacks the pin and the "×" in one cell, so every row's slot has the same width. */
 .card li .close {
   display: grid;
-  grid-template-columns: 0.8em;
   place-items: center;
+  box-sizing: border-box;
+  width: var(--close-slot);
+  padding-inline: 0;
 }
 
 .card li .close > * {
