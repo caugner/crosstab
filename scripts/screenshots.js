@@ -63,12 +63,18 @@ try {
   // The view caches creation times, so reload after faking them.
   await driver.navigate().refresh();
 
-  for (const { file, settings } of SCREENSHOTS) {
+  for (const { file, settings, drag } of SCREENSHOTS) {
     await driver.executeScript(applySettings, settings);
     await driver.sleep(500);
+    if (drag) {
+      await driver.executeScript(showDrag, drag);
+    }
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, await driver.takeScreenshot(), "base64");
     console.log(`Saved ${file}`);
+    if (drag) {
+      await driver.executeScript(endDrag);
+    }
   }
 } finally {
   await driver.quit();
@@ -171,4 +177,67 @@ function applySettings({ groupBy, sortBy, label }) {
     select.dispatchEvent(new Event("change"));
   }
   /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
+}
+
+/**
+ * Runs in the Crosstab page: starts dragging a window card over another, with
+ * a drag image and pointer, which screenshots of synthetic drags lack.
+ *
+ * @param {{from: number, to: number}} drag Window numbers, as in "Window N".
+ */
+function showDrag({ from, to }) {
+  // Defined here, as only this function's source is sent to the page.
+  const windowCard = (/** @type {number} */ n) => {
+    const card = [...document.querySelectorAll(".card[data-window-id]")].find(
+      (card) =>
+        card.querySelector(".name")?.textContent?.startsWith(`Window ${n}`),
+    );
+    if (!(card instanceof HTMLElement)) {
+      throw new Error(`No card for Window ${n}`);
+    }
+    return card;
+  };
+  const header = /** @type {HTMLElement} */ (
+    windowCard(from).querySelector(".card-header")
+  );
+  const row = /** @type {HTMLElement} */ (windowCard(to).querySelector("li"));
+  const dataTransfer = new DataTransfer();
+  const fire = (/** @type {Element} */ node, /** @type {string} */ type) =>
+    node.dispatchEvent(
+      new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }),
+    );
+  fire(header, "dragstart");
+  fire(row, "dragover");
+
+  // Where the pointer is, and where it grabbed the header.
+  const target = row.getBoundingClientRect();
+  const x = target.left + 150;
+  const y = target.top + target.height * 0.6;
+  // Right of the title, so the pointer doesn't cover it.
+  const grab = { x: 130, y: header.offsetHeight / 2 };
+
+  // A card of its own, so the header keeps its card styles; see view.css.
+  const image = document.createElement("div");
+  image.className = "card screenshot-drag-image";
+  image.append(header.cloneNode(true));
+  Object.assign(image.style, {
+    left: `${x - grab.x}px`,
+    top: `${y - grab.y}px`,
+    width: `${header.offsetWidth}px`,
+  });
+  const pointer = document.createElement("div");
+  pointer.className = "screenshot-pointer";
+  Object.assign(pointer.style, { left: `${x}px`, top: `${y}px` });
+  const overlay = document.createElement("div");
+  overlay.id = "screenshot-drag";
+  overlay.append(image, pointer);
+  document.body.append(overlay);
+}
+
+/** Runs in the Crosstab page: undoes `showDrag()`. */
+function endDrag() {
+  document.getElementById("screenshot-drag")?.remove();
+  document
+    .querySelector(".card.dragging .card-header")
+    ?.dispatchEvent(new DragEvent("dragend", { bubbles: true }));
 }

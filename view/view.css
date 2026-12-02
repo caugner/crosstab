@@ -645,6 +645,27 @@ button.close .pin + .x,
   outline-offset: 2px;
 }
 
+/* Stand-ins for the drag image and pointer, which screenshots lack; see scripts/screenshots.js. */
+.screenshot-drag-image,
+.screenshot-pointer {
+  position: fixed;
+  pointer-events: none;
+}
+
+.card.screenshot-drag-image {
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  opacity: 0.92;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+}
+
+/* A plain arrow pointer, tip at the top left. */
+.screenshot-pointer {
+  width: 17px;
+  height: 25px;
+  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17 25"><path d="M1 1v19.5l4.6-4.4 3 7.3 3.1-1.3-3-7.1H15z" fill="black" stroke="white" stroke-width="1.5" stroke-linejoin="round"/></svg>');
+}
+
 .more {
   display: block;
   margin: 0.25rem auto 0;

@@ -2,7 +2,12 @@
 
 export const ICON = "listing/icon-128.png";
 
-/** View settings per screenshot, in listing order. */
+/**
+ * View settings per screenshot, in listing order. `drag` shows one window's
+ * card (by "Window N") being dragged onto another's.
+ *
+ * @type {{file: string, caption: string, settings: Record<string, string>, drag?: {from: number, to: number}}[]}
+ */
 export const SCREENSHOTS = [
   {
     file: "listing/screenshots/1-window.png",
@@ -28,6 +33,12 @@ export const SCREENSHOTS = [
     file: "listing/screenshots/5-loaded.png",
     caption: "Grouped by whether Firefox has loaded the tabs.",
     settings: { groupBy: "loaded", sortBy: "recent", label: "title" },
+  },
+  {
+    file: "listing/screenshots/6-merge-window.png",
+    caption: "Drag a window onto another to merge them.",
+    settings: { groupBy: "window", sortBy: "order", label: "title" },
+    drag: { from: 2, to: 3 },
   },
 ];
 
