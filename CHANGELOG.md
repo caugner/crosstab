@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/caugner/crosstab/compare/crosstab-v0.6.0...crosstab-v0.7.0) (2026-12-02)
+
+
+### Features
+
+* **view:** drag window onto another to merge ([#60](https://github.com/caugner/crosstab/issues/60)) ([550cfd1](https://github.com/caugner/crosstab/commit/550cfd1783252d7accc9e40a77523d25608f8e8c))
+* **view:** style "Mark unloaded tabs" as switch ([#64](https://github.com/caugner/crosstab/issues/64)) ([95f5cdc](https://github.com/caugner/crosstab/commit/95f5cdc7d552da66ecf4fd01cd6ff2ca3f495fd7))
+
 ## [0.6.0](https://github.com/caugner/crosstab/compare/crosstab-v0.5.0...crosstab-v0.6.0) (2026-12-02)
 
 
