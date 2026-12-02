@@ -103,6 +103,47 @@ export function planMerge(windows, { targetWindowId, viewTabId, asGroups }) {
 }
 
 /**
+ * @param {LayoutWindow[]} windows
+ * @param {number} sourceWindowId
+ * @param {number} targetWindowId
+ */
+export function canMergeWindows(windows, sourceWindowId, targetWindowId) {
+  const source = windows.find((win) => win.id === sourceWindowId);
+  const target = windows.find((win) => win.id === targetWindowId);
+  return (
+    source !== undefined &&
+    target !== undefined &&
+    source !== target &&
+    source.incognito === target.incognito
+  );
+}
+
+/**
+ * Moves one window's tabs into another as they are, with a snapshot of only
+ * these two windows, so undoing leaves other windows alone.
+ *
+ * @param {LayoutWindow[]} windows
+ * @param {browser.tabGroups.TabGroup[]} groups
+ * @param {{sourceWindowId: number, targetWindowId: number}} options
+ */
+export function planWindowMerge(
+  windows,
+  groups,
+  { sourceWindowId, targetWindowId },
+) {
+  const pair = canMergeWindows(windows, sourceWindowId, targetWindowId)
+    ? windows.filter(
+        (win) => win.id === sourceWindowId || win.id === targetWindowId,
+      )
+    : [];
+  return {
+    targetWindowId,
+    snapshot: snapshotLayout(pair, groups, targetWindowId),
+    ...planMerge(pair, { targetWindowId, asGroups: false }),
+  };
+}
+
+/**
  * Steps that move the given tabs into the target window, in order, each part
  * as a tab group at the end. Pinned tabs and tabs of the other privacy stay.
  *

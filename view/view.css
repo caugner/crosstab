@@ -213,7 +213,7 @@ input[type="search"]::-moz-search-clear-button {
   background-color: var(--field-hover);
 }
 
-#reorganise-menu {
+.menu {
   inset: auto;
   position: fixed;
   margin: 0;
@@ -225,7 +225,7 @@ input[type="search"]::-moz-search-clear-button {
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
 }
 
-#reorganise-menu button {
+.menu button {
   display: block;
   width: 100%;
   padding: 0.5rem 0.75rem;
@@ -236,18 +236,24 @@ input[type="search"]::-moz-search-clear-button {
   text-align: start;
 }
 
-#reorganise-menu button[hidden] {
+.menu button[hidden] {
   display: none;
 }
 
-#reorganise-menu button:hover,
-#reorganise-menu button:focus-visible {
+.menu button:hover,
+.menu button:focus-visible {
   background: var(--hover);
 }
 
-#reorganise-menu button:focus-visible {
+.menu button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+.menu-title {
+  padding: 0.25rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 #cards {
@@ -562,9 +568,81 @@ button.close .pin + .x,
 }
 
 @media (forced-colors: active) {
-  .pin {
+  .pin,
+  .merge-icon {
     background: CanvasText;
   }
+}
+
+.card-header[draggable="true"] {
+  cursor: grab;
+}
+
+.merge-into {
+  flex: none;
+  display: grid;
+  place-items: center;
+  /* Right after the name, so it stays put when the tab count turns into "Close all". */
+  margin-inline-start: -0.25rem;
+  padding: 0.3rem;
+  border-radius: 0.4rem;
+  color: var(--muted);
+  /* Hidden but focusable, so keyboard users find it. */
+  opacity: 0;
+}
+
+.card-header:is(:hover, :focus-within) .merge-into,
+.merge-into[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .merge-into {
+    opacity: 1;
+  }
+}
+
+.merge-into:hover,
+.merge-into[aria-expanded="true"] {
+  background: var(--border);
+  color: var(--text);
+}
+
+.merge-into:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.merge-icon {
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  /* Lucide "combine" (ISC), see THIRD_PARTY_NOTICES. */
+  mask-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1"/><path d="M19 3a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1"/><path d="m7 15 3 3"/><path d="m7 21 3-3H5a2 2 0 0 1-2-2v-2"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="3" width="7" height="7" rx="1"/></svg>');
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
+/* Keep in sync with `MERGE_DURATION` in main.js. */
+::view-transition-group(*) {
+  animation-duration: 500ms;
+}
+
+/* main.js skips view transitions then; this stops the default ones of any started anyway. */
+@media not (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+.card.dragging {
+  opacity: 0.5;
+}
+
+.card.drop-target {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
 }
 
 .more {

@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  canMergeWindows,
   planMerge,
   planMirror,
   planRestore,
+  planWindowMerge,
   snapshotLayout,
   windowCreateData,
 } from "../view/lib/merge.js";
@@ -147,6 +149,86 @@ test("planMerge counts merged windows, tabs, and groups", async (t) => {
         },
         { windowCount: 2, tabCount: 3, groupCount },
       );
+    });
+  }
+});
+
+test("canMergeWindows", async (t) => {
+  const windows = [
+    win(1, [10]),
+    win(2, [20]),
+    win(3, [30], { incognito: true }),
+    win(4, [40], { incognito: true }),
+  ];
+  const cases = [
+    { name: "normal into normal", source: 1, target: 2, expected: true },
+    { name: "private into private", source: 3, target: 4, expected: true },
+    { name: "into itself", source: 1, target: 1, expected: false },
+    { name: "normal into private", source: 1, target: 3, expected: false },
+    { name: "private into normal", source: 3, target: 1, expected: false },
+    { name: "unknown source", source: 9, target: 1, expected: false },
+    { name: "unknown target", source: 1, target: 9, expected: false },
+  ];
+  for (const { name, source, target, expected } of cases) {
+    await t.test(name, () => {
+      assert.equal(canMergeWindows(windows, source, target), expected);
+    });
+  }
+});
+
+test("planWindowMerge", async (t) => {
+  const windows = [
+    win(1, [[10, { groupId: 4 }]]),
+    win(2, [[20, pinned], 21, [22, { groupId: 5 }], 23]),
+    win(3, [[30, pinned], 31]),
+    win(4, [40], { incognito: true }),
+  ];
+  const groups = [
+    { id: 4, windowId: 1, title: "Other", color: "red", collapsed: false },
+    { id: 5, windowId: 2, title: "Work", color: "blue", collapsed: true },
+  ];
+  const cases = [
+    {
+      name: "only the source moves, pinned tabs after the target's",
+      source: 2,
+      target: 3,
+      expected: {
+        steps: [
+          { type: "moveTabs", tabIds: [20], index: 1 },
+          { type: "moveTabs", tabIds: [21], index: -1 },
+          { type: "moveGroup", groupId: 5 },
+          { type: "moveTabs", tabIds: [23], index: -1 },
+        ],
+        windowCount: 1,
+        tabCount: 4,
+        groupCount: 1,
+        snapshot: {
+          targetWindowId: 3,
+          windows: [windows[1], windows[2]],
+          groups: [{ id: 5, title: "Work", color: "blue", collapsed: true }],
+        },
+      },
+    },
+    {
+      name: "other privacy does nothing",
+      source: 4,
+      target: 1,
+      expected: {
+        steps: [],
+        windowCount: 0,
+        tabCount: 0,
+        groupCount: 0,
+        snapshot: { targetWindowId: 1, windows: [], groups: [] },
+      },
+    },
+  ];
+  for (const { name, source, target, expected } of cases) {
+    await t.test(name, () => {
+      const plan = planWindowMerge(windows, groups, {
+        sourceWindowId: source,
+        targetWindowId: target,
+      });
+      assert.deepEqual(plan, { targetWindowId: target, ...expected });
     });
   }
 });

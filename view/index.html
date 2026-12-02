@@ -33,7 +33,7 @@
           >
             Reorganise
           </button>
-          <div id="reorganise-menu" popover role="menu">
+          <div id="reorganise-menu" class="menu" popover role="menu">
             <button type="button" role="menuitem" id="merge">
               Move all tabs into this window
             </button>
@@ -90,6 +90,17 @@
       </div>
     </header>
     <main id="cards"></main>
+    <!-- Outside #cards, which re-rendering replaces. -->
+    <div
+      id="merge-menu"
+      class="menu"
+      popover
+      role="menu"
+      aria-labelledby="merge-menu-title"
+    >
+      <div id="merge-menu-title" class="menu-title"></div>
+      <div id="merge-menu-items"></div>
+    </div>
     <aside id="customize-panel" aria-labelledby="customize-title" inert>
       <div class="panel-header">
         <h2 id="customize-title">Customize</h2>
