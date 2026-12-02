@@ -20,6 +20,7 @@ export const PINNED_MODES = ["keep", "allow"];
  * @typedef {object} RenderOptions
  * @property {string} label Which of title, URL, or both to show per tab.
  * @property {boolean} markActive Whether to emphasize each window's active tab.
+ * @property {boolean} markUnloaded Whether to dim unloaded tabs and note it in their tooltip.
  * @property {Map<number, TabGroupInfo> | null} tabGroups Tab groups to mark rows with, if any.
  * @property {Set<string>} expanded IDs of expanded buckets.
  * @property {Map<string, number>} urlCounts
@@ -144,6 +145,7 @@ function tabRow(
   {
     label,
     markActive,
+    markUnloaded,
     tabGroups,
     urlCounts,
     closePinned,
@@ -159,7 +161,7 @@ function tabRow(
   if (active) {
     classes.push("active");
   }
-  if (tab.discarded) {
+  if (tab.discarded && markUnloaded) {
     classes.push("discarded");
   }
   const group = tabGroups?.get(tab.groupId);
@@ -168,6 +170,7 @@ function tabRow(
     tab.url,
     ...(tab.pinned ? ["Pinned"] : []),
     ...(group ? [`Tab group: ${groupName(group)}`] : []),
+    ...(tab.discarded && markUnloaded ? ["Unloaded"] : []),
   ];
   const open = el(
     "button",
@@ -185,6 +188,7 @@ function tabRow(
     open.append(visuallyHidden(` (tab group ${groupName(group)})`));
   }
   if (tab.discarded) {
+    // Not gated on `markUnloaded`, which only concerns visual styling.
     open.append(visuallyHidden(" (unloaded)"));
   }
   open.addEventListener("click", () => onOpen(tab));

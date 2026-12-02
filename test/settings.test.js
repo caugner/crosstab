@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { readChoice } from "../view/lib/settings.js";
+import { readChoice, readFlag } from "../view/lib/settings.js";
 
 test("readChoice", async (t) => {
   const choices = ["window", "domain"];
@@ -15,6 +15,21 @@ test("readChoice", async (t) => {
     await t.test(name, () => {
       const storage = { getItem: () => stored };
       assert.equal(readChoice(storage, "groupBy", choices), expected);
+    });
+  }
+});
+
+test("readFlag", async (t) => {
+  const cases = [
+    { name: "stored true", stored: "true", fallback: false, expected: true },
+    { name: "stored false", stored: "false", fallback: true, expected: false },
+    { name: "nothing stored", stored: null, fallback: true, expected: true },
+    { name: "garbage", stored: "yes", fallback: false, expected: false },
+  ];
+  for (const { name, stored, fallback, expected } of cases) {
+    await t.test(name, () => {
+      const storage = { getItem: () => stored };
+      assert.equal(readFlag(storage, "markUnloaded", fallback), expected);
     });
   }
 });

@@ -499,6 +499,22 @@ button.dup:hover {
   color: var(--muted);
 }
 
+.tab.discarded img {
+  opacity: 0.5;
+}
+
+/* Dimming is unwanted or lost, so use a cue other than color and opacity. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  .tab.discarded {
+    color: inherit;
+    font-style: italic;
+  }
+
+  .tab.discarded img {
+    opacity: 1;
+  }
+}
+
 .close {
   flex: none;
   padding: 0.25rem 0.6rem;

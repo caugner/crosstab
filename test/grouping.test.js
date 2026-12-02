@@ -87,6 +87,18 @@ test("GROUPINGS", async (t) => {
       expected: { key: -1, label: "Ungrouped", order: Infinity },
     },
     {
+      name: "loaded",
+      groupBy: "loaded",
+      tab: { discarded: false },
+      expected: { key: "loaded", label: "Loaded", order: 0 },
+    },
+    {
+      name: "unloaded",
+      groupBy: "loaded",
+      tab: { discarded: true },
+      expected: { key: "unloaded", label: "Unloaded", order: 1 },
+    },
+    {
       name: "last accessed",
       groupBy: "lastAccessed",
       tab: { lastAccessed: now - 1000 },

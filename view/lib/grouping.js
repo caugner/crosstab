@@ -54,6 +54,10 @@ export const GROUPINGS = {
       order: windowOrder.get(group.windowId),
     };
   },
+  loaded: (tab) =>
+    tab.discarded
+      ? { key: "unloaded", label: "Unloaded", order: 1 }
+      : { key: "loaded", label: "Loaded", order: 0 },
   lastAccessed: (tab, { now }) => timeBucket(tab.lastAccessed, now),
   created: (tab, { now }) => timeBucket(tab.createdAt, now),
 };
