@@ -145,6 +145,10 @@ async function setupDemo(windows, day, done) {
       }
     }
   }
+  const unloaded = windows.flatMap((win, i) =>
+    win.tabs.flatMap((tab, j) => (tab.unloaded ? [created[i].tabIds[j]] : [])),
+  );
+  await browser.tabs.discard(unloaded);
   await browser.windows.update(current.id ?? -1, { focused: true });
   done();
 }

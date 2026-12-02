@@ -24,15 +24,21 @@ export const SCREENSHOTS = [
     caption: "Grouped by when tabs were opened.",
     settings: { groupBy: "created", sortBy: "recent", label: "both" },
   },
+  {
+    file: "listing/screenshots/5-loaded.png",
+    caption: "Grouped by whether Firefox has loaded the tabs.",
+    settings: { groupBy: "loaded", sortBy: "recent", label: "title" },
+  },
 ];
 
 export const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Demo windows. The first is the one showing Crosstab. `age` (days) sets the
- * recorded creation time. Pinned tabs must not be in a group.
+ * recorded creation time. Pinned tabs must not be in a group. Unloaded tabs
+ * must not be the first of a window other than the first, which is active.
  *
- * @type {{tabs: {url: string, age: number, pinned?: boolean}[], groups?: {title: string, color: string, tabs: number[]}[]}[]}
+ * @type {{tabs: {url: string, age: number, pinned?: boolean, unloaded?: boolean}[], groups?: {title: string, color: string, tabs: number[]}[]}[]}
  */
 export const DEMO_WINDOWS = [
   {
@@ -49,6 +55,7 @@ export const DEMO_WINDOWS = [
       {
         url: "https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions",
         age: 1,
+        unloaded: true,
       },
       { url: "https://github.com/caugner/crosstab", age: 0, pinned: true },
     ],
@@ -58,9 +65,17 @@ export const DEMO_WINDOWS = [
     tabs: [
       { url: "https://en.wikipedia.org/wiki/Firefox", age: 3 },
       { url: "https://en.wikipedia.org/wiki/Tab_(interface)", age: 3 },
-      { url: "https://en.wikipedia.org/wiki/Web_browser", age: 12 },
+      {
+        url: "https://en.wikipedia.org/wiki/Web_browser",
+        age: 12,
+        unloaded: true,
+      },
       { url: "https://en.wikipedia.org/wiki/Firefox", age: 0 },
-      { url: "https://www.mozilla.org/en-US/firefox/", age: 40 },
+      {
+        url: "https://www.mozilla.org/en-US/firefox/",
+        age: 40,
+        unloaded: true,
+      },
       { url: "https://blog.mozilla.org/", age: 5 },
     ],
     groups: [{ title: "Reading", color: "yellow", tabs: [0, 1, 2] }],
@@ -69,13 +84,17 @@ export const DEMO_WINDOWS = [
     tabs: [
       { url: "https://caniuse.com/", age: 2 },
       { url: "https://web.dev/", age: 8 },
-      { url: "https://developer.mozilla.org/en-US/docs/Web/CSS", age: 9 },
+      {
+        url: "https://developer.mozilla.org/en-US/docs/Web/CSS",
+        age: 9,
+        unloaded: true,
+      },
       {
         url: "https://addons.mozilla.org/en-US/firefox/",
         age: 0,
         pinned: true,
       },
-      { url: "https://www.w3.org/", age: 25 },
+      { url: "https://www.w3.org/", age: 25, unloaded: true },
     ],
     groups: [{ title: "Compat", color: "green", tabs: [0, 1] }],
   },
@@ -84,8 +103,8 @@ export const DEMO_WINDOWS = [
       { url: "https://www.typescriptlang.org/", age: 6 },
       { url: "https://eslint.org/", age: 6 },
       { url: "https://prettier.io/", age: 6 },
-      { url: "https://nodejs.org/en", age: 15 },
-      { url: "https://www.rust-lang.org/", age: 60 },
+      { url: "https://nodejs.org/en", age: 15, unloaded: true },
+      { url: "https://www.rust-lang.org/", age: 60, unloaded: true },
       { url: "https://github.com/caugner/crosstab", age: 1 },
     ],
     groups: [{ title: "Tooling", color: "purple", tabs: [0, 1, 2] }],
