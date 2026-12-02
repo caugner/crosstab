@@ -301,11 +301,12 @@ input[type="search"]::-moz-search-clear-button {
   white-space: nowrap;
 }
 
-.card h2 .n {
+.card-header .n {
   flex: none;
+  margin-inline-start: auto;
+  padding: 0.2rem 0.6rem;
   color: var(--muted);
   font-size: 0.85rem;
-  font-weight: normal;
 }
 
 .card h3 {
@@ -333,21 +334,20 @@ input[type="search"]::-moz-search-clear-button {
   margin-inline-start: auto;
   padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.75rem;
-  opacity: 0;
-  transition: opacity 0.15s;
+  font-size: 0.85rem;
 }
 
-.card:hover .close-all,
-.card:focus-within .close-all,
-.card .close-all:focus-visible {
-  opacity: 1;
+.card .close-all .n {
+  padding: 0;
 }
 
-@media (hover: none) {
-  .card .close-all {
-    opacity: 1;
-  }
+.card .close-all .action,
+.card .close-all:is(:hover, :focus-visible) .n {
+  display: none;
+}
+
+.card .close-all:is(:hover, :focus-visible) .action {
+  display: inline;
 }
 
 .dot {

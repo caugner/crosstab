@@ -260,23 +260,22 @@ function cardHeading(bucket, { closePinned, onClose }) {
       textContent: bucket.label,
       title: bucket.label,
     }),
-    el(
-      "span",
-      { className: "n" },
-      String(count),
-      visuallyHidden(count === 1 ? " tab" : " tabs"),
-    ),
+    visuallyHidden(`, ${count} ${count === 1 ? "tab" : "tabs"}`),
   );
   const header = el("header", { className: "card-header" }, heading);
   const closable = closableTabs(bucket.tabs, closePinned);
-  if (closable.length) {
-    // Outside the heading, which would otherwise include the button's label.
-    header.append(closeAllButton(bucket, closable, onClose));
-  }
+  // Outside the heading, which would otherwise include the button's label.
+  header.append(
+    closable.length
+      ? closeAllButton(bucket, closable, onClose)
+      : el("span", { className: "n", ariaHidden: "true" }, String(count)),
+  );
   return header;
 }
 
 /**
+ * Shows the card's tab count, which turns into the action on hover or focus.
+ *
  * @param {Bucket} bucket
  * @param {TabInfo[]} closable
  * @param {(tabs: TabInfo[]) => void} onClose
@@ -289,12 +288,17 @@ function closeAllButton(bucket, closable, onClose) {
     count === 1
       ? `Close the ${tabs}`
       : `Close ${kind ? "" : "all "}${count} ${tabs}`;
-  const closeAll = el("button", {
-    className: "close close-all",
-    textContent: "Close all",
-    title: label,
-    ariaLabel: label,
-  });
+  const action = kind
+    ? `Close ${count} unpinned`
+    : count === 1
+      ? "Close tab"
+      : `Close all ${count}`;
+  const closeAll = el(
+    "button",
+    { className: "close close-all", title: label, ariaLabel: label },
+    el("span", { className: "n", textContent: String(bucket.tabs.length) }),
+    el("span", { className: "action", textContent: action }),
+  );
   closeAll.addEventListener("click", () => {
     if (count === 1 || confirm(`Close ${count} ${tabs}?`)) {
       onClose(closable);
