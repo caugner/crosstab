@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/caugner/crosstab/compare/crosstab-v0.4.0...crosstab-v0.5.0) (2026-12-02)
+
+
+### Features
+
+* **view:** mark pinned tabs + keep them open ([#49](https://github.com/caugner/crosstab/issues/49)) ([f9c0873](https://github.com/caugner/crosstab/commit/f9c08733dfcf0707668819d680043da949bd7a22))
+* **view:** turn card tab count into "Close all" button ([#50](https://github.com/caugner/crosstab/issues/50)) ([6371f6c](https://github.com/caugner/crosstab/commit/6371f6c6892a6cf88a34630032acf7092913ad8b))
+
 ## [0.4.0](https://github.com/caugner/crosstab/compare/crosstab-v0.3.0...crosstab-v0.4.0) (2026-11-27)
 
 
