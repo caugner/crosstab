@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/caugner/crosstab/compare/crosstab-v0.5.0...crosstab-v0.6.0) (2026-12-02)
+
+
+### Features
+
+* **view:** group by loaded state + toggle unloaded styling ([#56](https://github.com/caugner/crosstab/issues/56)) ([8249f42](https://github.com/caugner/crosstab/commit/8249f421c4ccb4491453206977c0106792c24f97))
+
 ## [0.5.0](https://github.com/caugner/crosstab/compare/crosstab-v0.4.0...crosstab-v0.5.0) (2026-12-02)
 
 
