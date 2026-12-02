@@ -4,6 +4,7 @@ import {
   visibleSections,
   visibleTabs,
 } from "./lib/layout.js";
+import { closableTabs } from "./lib/filter.js";
 import { GROUP_COLORS, groupName } from "./lib/grouping.js";
 import { displayPath, displayUrl, domainOf, duplicateKey } from "./lib/url.js";
 
@@ -12,6 +13,9 @@ const FALLBACK_ICON = "../icons/globe.svg";
 /** What to show per tab; the first is the default. */
 export const LABEL_MODES = ["both", "title", "url"];
 
+/** Whether pinned tabs can be closed; the first is the default. */
+export const PINNED_MODES = ["keep", "allow"];
+
 /**
  * @typedef {object} RenderOptions
  * @property {string} label Which of title, URL, or both to show per tab.
@@ -19,6 +23,8 @@ export const LABEL_MODES = ["both", "title", "url"];
  * @property {Map<number, TabGroupInfo> | null} tabGroups Tab groups to mark rows with, if any.
  * @property {Set<string>} expanded IDs of expanded buckets.
  * @property {Map<string, number>} urlCounts
+ * @property {boolean} closePinned Whether pinned tabs can be closed.
+ * @property {Map<string, number>} closableUrlCounts Like `urlCounts`, but only closable tabs.
  * @property {(tab: TabInfo) => void} onOpen
  * @property {(tabs: TabInfo[]) => void} onClose
  * @property {(tab: TabInfo) => void} onCloseCopies
@@ -104,10 +110,19 @@ function favicon(tab) {
 /**
  * @param {TabInfo} tab
  * @param {number} copies
+ * @param {number} others How many of the other copies can be closed.
  * @param {(tab: TabInfo) => void} onCloseCopies
  */
-function duplicateBadge(tab, copies, onCloseCopies) {
-  const others = copies - 1;
+function duplicateBadge(tab, copies, others, onCloseCopies) {
+  if (others === 0) {
+    const note = " tabs with this URL, the others are pinned";
+    return el(
+      "span",
+      { className: "dup", title: `${copies}${note}` },
+      String(copies),
+      visuallyHidden(note),
+    );
+  }
   const label = `Close ${others} other ${others === 1 ? "tab" : "tabs"} with this URL`;
   const badge = el("button", {
     className: "dup",
@@ -126,7 +141,17 @@ function duplicateBadge(tab, copies, onCloseCopies) {
  */
 function tabRow(
   tab,
-  { label, markActive, tabGroups, urlCounts, onOpen, onClose, onCloseCopies },
+  {
+    label,
+    markActive,
+    tabGroups,
+    urlCounts,
+    closePinned,
+    closableUrlCounts,
+    onOpen,
+    onClose,
+    onCloseCopies,
+  },
   bucket,
 ) {
   const classes = ["tab"];
@@ -141,6 +166,7 @@ function tabRow(
   const tooltip = [
     tab.title,
     tab.url,
+    ...(tab.pinned ? ["Pinned"] : []),
     ...(group ? [`Tab group: ${groupName(group)}`] : []),
   ];
   const open = el(
@@ -152,6 +178,9 @@ function tabRow(
   if (active) {
     open.setAttribute("aria-current", "true");
   }
+  if (tab.pinned) {
+    open.append(visuallyHidden(" (pinned)"));
+  }
   if (group) {
     open.append(visuallyHidden(` (tab group ${groupName(group)})`));
   }
@@ -160,32 +189,63 @@ function tabRow(
   }
   open.addEventListener("click", () => onOpen(tab));
 
-  const close = el("button", {
-    className: "close",
-    textContent: "×",
-    title: "Close tab",
-    ariaLabel: `Close ${tab.title}`,
-  });
-  close.addEventListener("click", () => onClose([tab]));
-
   const li = el("li", {}, focusable(open, `open:${tab.id}`));
+  if (tab.pinned) {
+    li.classList.add("pinned");
+  }
   if (group) {
-    li.className = "grouped";
+    li.classList.add("grouped");
     li.style.setProperty("--group-color", GROUP_COLORS[group.color] ?? "");
   }
-  const copies = urlCounts.get(duplicateKey(tab.url)) ?? 0;
+  const closable = closePinned || !tab.pinned;
+  const key = duplicateKey(tab.url);
+  const copies = urlCounts.get(key) ?? 0;
   if (copies > 1) {
-    li.append(duplicateBadge(tab, copies, onCloseCopies));
+    const others = (closableUrlCounts.get(key) ?? 0) - (closable ? 1 : 0);
+    li.append(duplicateBadge(tab, copies, others, onCloseCopies));
   }
-  li.append(focusable(close, `close:${tab.id}`));
+  li.append(closable ? closeButton(tab, onClose) : pinMarker());
   return li;
+}
+
+function pinIcon() {
+  return el("span", { className: "pin", ariaHidden: "true" });
+}
+
+/**
+ * @param {TabInfo} tab
+ * @param {(tabs: TabInfo[]) => void} onClose
+ */
+function closeButton(tab, onClose) {
+  const close = el(
+    "button",
+    {
+      className: "close",
+      title: tab.pinned ? "Close pinned tab" : "Close tab",
+      ariaLabel: `Close ${tab.title}`,
+    },
+    // A pinned tab shows its pin until the row is hovered or focused.
+    ...(tab.pinned ? [pinIcon()] : []),
+    el("span", { className: "x", textContent: "×" }),
+  );
+  close.addEventListener("click", () => onClose([tab]));
+  return focusable(close, `close:${tab.id}`);
+}
+
+/** Takes the close button's place on a pinned tab that is kept open. */
+function pinMarker() {
+  return el(
+    "span",
+    { className: "close", title: "Pinned tabs are kept open, see Customize" },
+    pinIcon(),
+  );
 }
 
 /**
  * @param {Bucket} bucket
  * @param {RenderOptions} options
  */
-function cardHeading(bucket, { onClose }) {
+function cardHeading(bucket, { closePinned, onClose }) {
   const count = bucket.tabs.length;
   const heading = el("h2");
   if (bucket.color) {
@@ -193,22 +253,6 @@ function cardHeading(bucket, { onClose }) {
     dot.style.background = bucket.color;
     heading.append(dot);
   }
-
-  const closeAllLabel =
-    count === 1
-      ? `Close the tab in "${bucket.label}"`
-      : `Close all ${count} tabs in "${bucket.label}"`;
-  const closeAll = el("button", {
-    className: "close close-all",
-    textContent: "Close all",
-    title: closeAllLabel,
-    ariaLabel: closeAllLabel,
-  });
-  closeAll.addEventListener("click", () => {
-    if (count === 1 || confirm(`Close ${count} tabs in "${bucket.label}"?`)) {
-      onClose(bucket.tabs);
-    }
-  });
 
   heading.append(
     el("span", {
@@ -223,13 +267,40 @@ function cardHeading(bucket, { onClose }) {
       visuallyHidden(count === 1 ? " tab" : " tabs"),
     ),
   );
-  // Outside the heading, which would otherwise include the button's label.
-  return el(
-    "header",
-    { className: "card-header" },
-    heading,
-    focusable(closeAll, `close-all:${bucket.id}`),
-  );
+  const header = el("header", { className: "card-header" }, heading);
+  const closable = closableTabs(bucket.tabs, closePinned);
+  if (closable.length) {
+    // Outside the heading, which would otherwise include the button's label.
+    header.append(closeAllButton(bucket, closable, onClose));
+  }
+  return header;
+}
+
+/**
+ * @param {Bucket} bucket
+ * @param {TabInfo[]} closable
+ * @param {(tabs: TabInfo[]) => void} onClose
+ */
+function closeAllButton(bucket, closable, onClose) {
+  const count = closable.length;
+  const kind = count < bucket.tabs.length ? "unpinned " : "";
+  const tabs = `${kind}${count === 1 ? "tab" : "tabs"} in "${bucket.label}"`;
+  const label =
+    count === 1
+      ? `Close the ${tabs}`
+      : `Close ${kind ? "" : "all "}${count} ${tabs}`;
+  const closeAll = el("button", {
+    className: "close close-all",
+    textContent: "Close all",
+    title: label,
+    ariaLabel: label,
+  });
+  closeAll.addEventListener("click", () => {
+    if (count === 1 || confirm(`Close ${count} ${tabs}?`)) {
+      onClose(closable);
+    }
+  });
+  return focusable(closeAll, `close-all:${bucket.id}`);
 }
 
 /**

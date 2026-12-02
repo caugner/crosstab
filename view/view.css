@@ -390,6 +390,11 @@ input[type="search"]::-moz-search-clear-button {
   }
 }
 
+/* Before the hover rule, which must win. */
+.card li.pinned {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
 .card li:hover,
 .card li:focus-within {
   background: var(--hover);
@@ -463,7 +468,7 @@ button {
   mask-repeat: no-repeat;
 }
 
-.dup:hover {
+button.dup:hover {
   background: color-mix(in srgb, var(--dup) 22%, transparent);
 }
 
@@ -492,6 +497,42 @@ button {
 .close:hover {
   background: var(--border);
   color: var(--text);
+}
+
+/* Stacks the pin and the "×" in one cell, so every row's slot has the same width. */
+.card li .close {
+  display: grid;
+  grid-template-columns: 0.8em;
+  place-items: center;
+}
+
+.card li .close > * {
+  grid-area: 1 / 1;
+}
+
+button.close .pin + .x,
+.card li:is(:hover, :focus-within) button.close .pin {
+  visibility: hidden;
+}
+
+.card li:is(:hover, :focus-within) button.close .pin + .x {
+  visibility: visible;
+}
+
+.pin {
+  width: 0.75em;
+  height: 0.75em;
+  background: currentColor;
+  /* Lucide "pin" (ISC), see THIRD_PARTY_NOTICES. */
+  mask-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>');
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
+@media (forced-colors: active) {
+  .pin {
+    background: CanvasText;
+  }
 }
 
 .more {

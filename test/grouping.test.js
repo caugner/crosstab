@@ -154,6 +154,21 @@ test("countBy", () => {
 });
 
 test("groupTabs", async (t) => {
+  await t.test("lists pinned tabs first in every sort", async (t) => {
+    const recent = makeTab({ lastAccessed: 2, title: "A" });
+    const pinned = makeTab({ lastAccessed: 1, title: "B", pinned: true });
+    for (const sortBy of Object.keys(SORTERS)) {
+      await t.test(sortBy, () => {
+        const [bucket] = groupTabs(
+          [recent, pinned],
+          { groupBy: "window", sortBy },
+          CONTEXT,
+        );
+        assert.deepEqual(bucket.tabs, [pinned, recent]);
+      });
+    }
+  });
+
   await t.test("orders buckets by explicit order", () => {
     const tabs = [
       makeTab({ windowId: 2 }),

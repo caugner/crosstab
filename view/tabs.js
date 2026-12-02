@@ -40,6 +40,7 @@ async function toTabInfo(tab) {
     favIconUrl: tab.favIconUrl,
     active: tab.active,
     discarded: tab.discarded ?? false,
+    pinned: tab.pinned,
     lastAccessed: tab.lastAccessed ?? 0,
     incognito: tab.incognito,
     createdAt: await createdAt(id),
@@ -266,7 +267,14 @@ export async function closeTabs(tabs) {
 /** @param {() => void} listener Called on any change to tabs, windows, or tab groups. */
 export function onTabDataChanged(listener) {
   browser.tabs.onUpdated.addListener(listener, {
-    properties: ["discarded", "favIconUrl", "groupId", "title", "url"],
+    properties: [
+      "discarded",
+      "favIconUrl",
+      "groupId",
+      "pinned",
+      "title",
+      "url",
+    ],
   });
   for (const event of [
     browser.tabs.onCreated,

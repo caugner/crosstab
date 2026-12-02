@@ -12,6 +12,7 @@ export function makeTab(overrides = {}) {
     title: `Tab ${id}`,
     active: false,
     discarded: false,
+    pinned: false,
     lastAccessed: 0,
     incognito: false,
     ...overrides,

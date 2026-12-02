@@ -1,4 +1,5 @@
 import {
+  closableTabs,
   countDuplicates,
   DUPLICATE_KEYWORD,
   filterTabs,
@@ -7,6 +8,7 @@ import {
   toggleDuplicateKeyword,
 } from "./lib/filter.js";
 import {
+  countUrls,
   domainOptions,
   GROUPINGS,
   groupTabs,
@@ -17,7 +19,13 @@ import { assignColumns, columnCount, rankTabs } from "./lib/layout.js";
 import { planMirror } from "./lib/merge.js";
 import { preserveFocus } from "./focus.js";
 import { readChoice } from "./lib/settings.js";
-import { el, LABEL_MODES, renderColumns, renderEmpty } from "./render.js";
+import {
+  el,
+  LABEL_MODES,
+  PINNED_MODES,
+  renderColumns,
+  renderEmpty,
+} from "./render.js";
 import {
   closeTabs,
   focusTab,
@@ -43,6 +51,7 @@ const state = {
   groupBy: readChoice(localStorage, "groupBy", Object.keys(GROUPINGS)),
   sortBy: readChoice(localStorage, "sortBy", Object.keys(SORTERS)),
   label: readChoice(localStorage, "label", LABEL_MODES),
+  pinnedTabs: readChoice(localStorage, "pinnedTabs", PINNED_MODES),
   query: "",
   /** @type {Set<string>} IDs of expanded buckets. */
   expanded: new Set(),
@@ -87,6 +96,7 @@ const $groupBy = byId("group-by", HTMLSelectElement);
 const $sortBy = byId("sort-by", HTMLSelectElement);
 const $suggestions = byId("search-suggestions", HTMLDataListElement);
 const $label = byId("label", HTMLSelectElement);
+const $pinnedTabs = byId("pinned-tabs", HTMLSelectElement);
 const $customize = byId("customize", HTMLButtonElement);
 const $customizePanel = byId("customize-panel", HTMLElement);
 const $reorganise = byId("reorganise", HTMLButtonElement);
@@ -271,9 +281,13 @@ function orReload(action) {
   };
 }
 
+function closePinned() {
+  return state.pinnedTabs === "allow";
+}
+
 /** @param {TabInfo} tab */
 function closeCopies(tab) {
-  const copies = otherCopies(state.data.tabs, tab);
+  const copies = otherCopies(state.data.tabs, tab, closePinned());
   if (
     copies.length === 0 ||
     (copies.length > 1 &&
@@ -370,6 +384,10 @@ function render({ fresh = false } = {}) {
         tabGroups: groupBy === "tabGroup" ? null : data.tabGroups,
         expanded,
         urlCounts: data.urlCounts,
+        closePinned: closePinned(),
+        closableUrlCounts: closePinned()
+          ? data.urlCounts
+          : countUrls(closableTabs(data.tabs, false)),
         onOpen: orReload(focusTab),
         onClose: orReload(closeTabs),
         onCloseCopies: closeCopies,
@@ -386,6 +404,7 @@ function renderFresh() {
 $groupBy.value = state.groupBy;
 $sortBy.value = state.sortBy;
 $label.value = state.label;
+$pinnedTabs.value = state.pinnedTabs;
 
 /** @param {string} value */
 function setSearch(value) {
@@ -423,6 +442,7 @@ for (const [$select, key] of /** @type {const} */ ([
   [$groupBy, "groupBy"],
   [$sortBy, "sortBy"],
   [$label, "label"],
+  [$pinnedTabs, "pinnedTabs"],
 ])) {
   $select.addEventListener("change", () => {
     state[key] = $select.value;
