@@ -33,6 +33,7 @@ Requires Node.js and Firefox 142 or later.
 npm install
 npm start      # run in a temporary Firefox profile
 npm run check  # format, lint, type check, web-ext lint, tests
+npm run test:e2e  # build, then drive it in headless Firefox
 npm run build  # package into web-ext-artifacts/
 ```
 
