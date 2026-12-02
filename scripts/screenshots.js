@@ -139,6 +139,11 @@ async function setupDemo(windows, day, done) {
         color: /** @type {browser.tabGroups.Color} */ (group.color),
       });
     }
+    for (const [j, tab] of win.tabs.entries()) {
+      if (tab.pinned) {
+        await browser.tabs.update(tabIds[j], { pinned: true });
+      }
+    }
   }
   await browser.windows.update(current.id ?? -1, { focused: true });
   done();

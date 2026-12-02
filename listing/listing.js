@@ -30,9 +30,9 @@ export const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Demo windows. The first is the one showing Crosstab. `age` (days) sets the
- * recorded creation time.
+ * recorded creation time. Pinned tabs must not be in a group.
  *
- * @type {{tabs: {url: string, age: number}[], groups?: {title: string, color: string, tabs: number[]}[]}[]}
+ * @type {{tabs: {url: string, age: number, pinned?: boolean}[], groups?: {title: string, color: string, tabs: number[]}[]}[]}
  */
 export const DEMO_WINDOWS = [
   {
@@ -50,7 +50,7 @@ export const DEMO_WINDOWS = [
         url: "https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions",
         age: 1,
       },
-      { url: "https://github.com/caugner/crosstab", age: 0 },
+      { url: "https://github.com/caugner/crosstab", age: 0, pinned: true },
     ],
     groups: [{ title: "MDN", color: "blue", tabs: [0, 1, 2, 3] }],
   },
@@ -70,7 +70,11 @@ export const DEMO_WINDOWS = [
       { url: "https://caniuse.com/", age: 2 },
       { url: "https://web.dev/", age: 8 },
       { url: "https://developer.mozilla.org/en-US/docs/Web/CSS", age: 9 },
-      { url: "https://addons.mozilla.org/en-US/firefox/", age: 0 },
+      {
+        url: "https://addons.mozilla.org/en-US/firefox/",
+        age: 0,
+        pinned: true,
+      },
       { url: "https://www.w3.org/", age: 25 },
     ],
     groups: [{ title: "Compat", color: "green", tabs: [0, 1] }],
