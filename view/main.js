@@ -18,7 +18,7 @@ import {
 import { assignColumns, columnCount, rankTabs } from "./lib/layout.js";
 import { planMirror } from "./lib/merge.js";
 import { preserveFocus } from "./focus.js";
-import { readChoice } from "./lib/settings.js";
+import { readChoice, readFlag } from "./lib/settings.js";
 import {
   el,
   LABEL_MODES,
@@ -52,6 +52,7 @@ const state = {
   sortBy: readChoice(localStorage, "sortBy", Object.keys(SORTERS)),
   label: readChoice(localStorage, "label", LABEL_MODES),
   pinnedTabs: readChoice(localStorage, "pinnedTabs", PINNED_MODES),
+  markUnloaded: readFlag(localStorage, "markUnloaded", true),
   query: "",
   /** @type {Set<string>} IDs of expanded buckets. */
   expanded: new Set(),
@@ -97,6 +98,7 @@ const $sortBy = byId("sort-by", HTMLSelectElement);
 const $suggestions = byId("search-suggestions", HTMLDataListElement);
 const $label = byId("label", HTMLSelectElement);
 const $pinnedTabs = byId("pinned-tabs", HTMLSelectElement);
+const $markUnloaded = byId("mark-unloaded", HTMLInputElement);
 const $customize = byId("customize", HTMLButtonElement);
 const $customizePanel = byId("customize-panel", HTMLElement);
 const $reorganise = byId("reorganise", HTMLButtonElement);
@@ -167,13 +169,17 @@ function updateMergeButtons() {
   const byWindow = state.groupBy === "window";
   $merge.hidden = !byWindow;
   $mergeGroups.hidden = !byWindow;
-  $mirror.hidden = byWindow;
+  // Tab groups named after a tab's load state would be stale once it loads.
+  const unmirrorable = state.groupBy === "loaded";
+  $mirror.hidden = byWindow || unmirrorable;
   let disabled;
   if (byWindow) {
     const { windows, tabs, groups } = state.data.mergeable;
     disabled = windows === 0;
     $merge.textContent = `Move ${plural(tabs, "tab")} from ${plural(windows, "window")} into this window`;
     $mergeGroups.textContent = `Move ${plural(windows, "window")} (${plural(tabs, "tab")}) into this window as ${plural(groups, "group")}`;
+  } else if (unmirrorable) {
+    disabled = true;
   } else {
     const { tabCount, groupCount } = planMirror(
       state.data.layout,
@@ -380,6 +386,8 @@ function render({ fresh = false } = {}) {
       {
         label: state.label,
         markActive: PER_WINDOW_GROUPINGS.has(groupBy),
+        // The card already says so.
+        markUnloaded: state.markUnloaded && groupBy !== "loaded",
         // The card already names the group.
         tabGroups: groupBy === "tabGroup" ? null : data.tabGroups,
         expanded,
@@ -405,6 +413,7 @@ $groupBy.value = state.groupBy;
 $sortBy.value = state.sortBy;
 $label.value = state.label;
 $pinnedTabs.value = state.pinnedTabs;
+$markUnloaded.checked = state.markUnloaded;
 
 /** @param {string} value */
 function setSearch(value) {
@@ -450,6 +459,12 @@ for (const [$select, key] of /** @type {const} */ ([
     renderFresh();
   });
 }
+
+$markUnloaded.addEventListener("change", () => {
+  state.markUnloaded = $markUnloaded.checked;
+  localStorage.setItem("markUnloaded", String(state.markUnloaded));
+  renderFresh();
+});
 
 const $customizeClose = byId("customize-close", HTMLButtonElement);
 
