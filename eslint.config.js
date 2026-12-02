@@ -14,7 +14,7 @@ export default [
     languageOptions: { globals: globals.node },
   },
   {
-    files: ["scripts/screenshots.js"],
+    files: ["scripts/screenshots.js", "e2e/**/*.js"],
     // Some functions are passed to and run in the Crosstab page.
     languageOptions: {
       globals: {
