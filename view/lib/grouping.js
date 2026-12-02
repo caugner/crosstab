@@ -161,7 +161,9 @@ function partition(tabs, infoOf) {
  * @returns {Bucket[]}
  */
 export function groupTabs(tabs, { groupBy, sortBy, ranks = null }, context) {
-  const sorter = SORTERS[sortBy](context);
+  const sort = SORTERS[sortBy](context);
+  /** @type {TabComparator} */
+  const sorter = (a, b) => Number(b.pinned) - Number(a.pinned) || sort(a, b);
   /** @type {TabComparator} */
   const comparator = ranks
     ? (a, b) =>

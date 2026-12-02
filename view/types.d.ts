@@ -9,6 +9,7 @@ interface TabInfo {
   favIconUrl?: string;
   active: boolean;
   discarded: boolean;
+  pinned: boolean;
   lastAccessed: number;
   incognito: boolean;
   createdAt?: number;

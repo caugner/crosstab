@@ -10,12 +10,21 @@ export function isDuplicate(tab, urlCounts) {
 
 /**
  * @param {TabInfo[]} tabs
- * @param {TabInfo} tab
- * @returns {TabInfo[]} The tabs other than `tab` with the same URL.
+ * @param {boolean} closePinned Whether pinned tabs may be closed.
  */
-export function otherCopies(tabs, tab) {
+export function closableTabs(tabs, closePinned) {
+  return closePinned ? tabs : tabs.filter((tab) => !tab.pinned);
+}
+
+/**
+ * @param {TabInfo[]} tabs
+ * @param {TabInfo} tab
+ * @param {boolean} closePinned Whether to include pinned copies.
+ * @returns {TabInfo[]} The closable tabs other than `tab` with the same URL.
+ */
+export function otherCopies(tabs, tab, closePinned) {
   const key = duplicateKey(tab.url);
-  return tabs.filter(
+  return closableTabs(tabs, closePinned).filter(
     (other) => other.id !== tab.id && duplicateKey(other.url) === key,
   );
 }

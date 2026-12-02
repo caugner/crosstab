@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  closableTabs,
   countDuplicates,
   filterTabs,
   otherCopies,
@@ -99,16 +100,42 @@ test("otherCopies", async (t) => {
   const c = makeTab({ url: "https://a.test/" });
   const query = makeTab({ url: "https://a.test/?q" });
   const lone = makeTab({ url: "https://b.test/" });
-  const tabs = [a, b, c, query, lone];
+  const pinned = makeTab({ url: "https://a.test/", pinned: true });
+  const tabs = [a, b, c, query, lone, pinned];
   const cases = [
     { name: "ignores fragments", tab: a, expected: [b, c] },
     { name: "excludes the tab itself", tab: c, expected: [a, b] },
     { name: "query makes a different URL", tab: query, expected: [] },
     { name: "unique URL", tab: lone, expected: [] },
+    {
+      name: "includes pinned copies if allowed",
+      tab: a,
+      closePinned: true,
+      expected: [b, c, pinned],
+    },
+    {
+      name: "keeps pinned copies of a pinned tab",
+      tab: pinned,
+      expected: [a, b, c],
+    },
   ];
-  for (const { name, tab, expected } of cases) {
+  for (const { name, tab, closePinned = false, expected } of cases) {
     await t.test(name, () => {
-      assert.deepEqual(otherCopies(tabs, tab), expected);
+      assert.deepEqual(otherCopies(tabs, tab, closePinned), expected);
+    });
+  }
+});
+
+test("closableTabs", async (t) => {
+  const tab = makeTab();
+  const pinned = makeTab({ pinned: true });
+  const cases = [
+    { name: "keeps pinned tabs", closePinned: false, expected: [tab] },
+    { name: "allows pinned tabs", closePinned: true, expected: [tab, pinned] },
+  ];
+  for (const { name, closePinned, expected } of cases) {
+    await t.test(name, () => {
+      assert.deepEqual(closableTabs([tab, pinned], closePinned), expected);
     });
   }
 });

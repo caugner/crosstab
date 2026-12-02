@@ -9,6 +9,7 @@ A Firefox extension that shows all open tabs across windows on one page, so you 
 - **Search** by title or URL, with open domains suggested as you type. `is:duplicate` shows only duplicates.
 - **Duplicates** (same URL, ignoring the `#fragment`) get a duplicate badge with the number of copies, which closes the other copies when clicked. `about:` pages are not counted.
 - **Click** a tab to switch to it, or close a single tab or a whole group (with confirmation).
+- **Pinned tabs** are marked with a pin and listed first. By default they are kept open: they have no close button, and closing a group or other copies leaves them open. Set **Pinned tabs** to "Allow closing" to close them like other tabs.
 - **Merge windows** moves all tabs into the Crosstab window, with the Crosstab tab first. **Merge as groups** also puts each window's ungrouped tabs into a `Window N` tab group. Existing tab groups move as they are, and private windows are merged only with each other. **Undo merge** restores the previous windows and groups while the Crosstab tab stays open.
 - **Mirror grouping as tab groups** (in any grouping other than window) turns the shown cards into tab groups in the Crosstab window, in card order, keeping the titles and colors of existing tab groups. Only tabs matching the search move, and pinned tabs stay. It can be undone the same way.
 - Updates live as tabs change, and keeps items in place while the pointer is over them.
@@ -19,7 +20,7 @@ Clicking the toolbar button opens Crosstab, or moves it into the current window 
 
 - Firefox has no tab creation timestamp, so Crosstab records one when a tab opens. Tabs opened before installing it show as "Unknown" under "Created".
 - Tabs in private windows are listed (if the extension is allowed there) and their window is marked "(Private)".
-- Group by, Sort by, and Display are remembered. Search resets when the page reloads.
+- Group by, Sort by, Display, and Pinned tabs are remembered. Search resets when the page reloads.
 - Crosstab collects no data. It needs the `tabs`, `tabGroups`, and `sessions` permissions.
 
 ## Development
@@ -48,3 +49,7 @@ AMO_JWT_ISSUER=... AMO_JWT_SECRET=... npm run listing -- --dry-run  # only print
 [release-please](https://github.com/googleapis/release-please) keeps a release PR open based on [conventional commits](https://www.conventionalcommits.org/). Merging it bumps the version, tags a GitHub release, and submits the extension to [AMO](https://addons.mozilla.org/) as a listed version, which is published once it passes review.
 
 Signing needs the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` repository secrets ([AMO API credentials](https://addons.mozilla.org/developers/addon/api/key/)).
+
+## Credits
+
+The pin icon is from [Lucide](https://lucide.dev/icons/pin) (ISC license), see [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).
