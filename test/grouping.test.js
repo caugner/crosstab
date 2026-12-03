@@ -67,7 +67,13 @@ test("GROUPINGS", async (t) => {
       name: "tab group ordered by its window",
       groupBy: "tabGroup",
       tab: { groupId: 7 },
-      expected: { key: 7, label: "Work", color: GROUP_COLORS.blue, order: 1 },
+      expected: {
+        key: 7,
+        label: "Work",
+        color: GROUP_COLORS.blue,
+        order: 1,
+        hint: "Window 2 (Current)",
+      },
     },
     {
       name: "untitled tab group",
@@ -78,6 +84,7 @@ test("GROUPINGS", async (t) => {
         label: "Unnamed group",
         color: GROUP_COLORS.red,
         order: 0,
+        hint: "Window 1",
       },
     },
     {
@@ -453,4 +460,10 @@ test("domainOptions ranks by tab count, then name", () => {
     ["b.test", 2],
     ["single.test", 1],
   ]);
+});
+
+test("tab group has no window hint with a single window", () => {
+  const context = { ...CONTEXT, windowOrder: new Map([[2, 0]]) };
+  const info = GROUPINGS.tabGroup(makeTab({ groupId: 7 }), context);
+  assert.equal("hint" in info, false);
 });

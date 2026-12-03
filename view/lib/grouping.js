@@ -54,7 +54,8 @@ export const GROUPINGS = {
     return { key: domain, label: domain, domain };
   },
   domainWindow: (tab, context) => GROUPINGS.domain(tab, context),
-  tabGroup(tab, { tabGroups, windowOrder }) {
+  tabGroup(tab, context) {
+    const { tabGroups, windowOrder } = context;
     const group = tabGroups.get(tab.groupId);
     if (!group) {
       return { key: -1, label: "Ungrouped", order: Infinity };
@@ -64,6 +65,11 @@ export const GROUPINGS = {
       label: groupName(group),
       color: GROUP_COLORS[group.color],
       order: windowOrder.get(group.windowId),
+      // A tab group is in one window, which only matters with several.
+      ...(windowOrder.size > 1 &&
+        windowOrder.has(group.windowId) && {
+          hint: windowLabel(group.windowId, tab.incognito, context),
+        }),
     };
   },
   loaded: (tab) =>
