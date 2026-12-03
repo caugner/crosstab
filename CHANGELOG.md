@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.0](https://github.com/caugner/crosstab/compare/crosstab-v0.7.0...crosstab-v0.8.0) (2026-12-03)
+
+
+### Features
+
+* **view:** add "Ungrouped tabs" select for tab group grouping ([#69](https://github.com/caugner/crosstab/issues/69)) ([dcd0ede](https://github.com/caugner/crosstab/commit/dcd0edecacefd8190cb002b0b7e7a8ddd017f319))
+* **view:** show pinned tabs in own card when grouped by tab group ([#68](https://github.com/caugner/crosstab/issues/68)) ([ce74421](https://github.com/caugner/crosstab/commit/ce74421aee82b9e8883a9109f34a611434e96665))
+* **view:** show window on tab group cards ([#67](https://github.com/caugner/crosstab/issues/67)) ([82f8930](https://github.com/caugner/crosstab/commit/82f8930bf0acab2659fbefd1daa481d2a323d890))
+
 ## [0.7.0](https://github.com/caugner/crosstab/compare/crosstab-v0.6.0...crosstab-v0.7.0) (2026-12-02)
 
 
