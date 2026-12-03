@@ -230,16 +230,26 @@ function mirrorSummary(tabs, groups) {
  * @returns {MirrorPart[]}
  */
 function toMirrorParts(buckets) {
-  return buckets.map((bucket) => {
+  /** @type {MirrorPart[]} */
+  const parts = [];
+  for (const bucket of buckets) {
+    // Pinned tabs stay where they are.
+    if (bucket.id === "pinned") {
+      continue;
+    }
     const tabIds = bucket.tabs.map((tab) => tab.id);
-    if (state.groupBy !== "tabGroup") {
-      return { tabIds, title: bucket.label };
+    if (!bucket.id.startsWith("tabGroup:")) {
+      parts.push({ tabIds, title: bucket.label });
+      continue;
     }
     const group = state.data.tabGroups.get(Number(bucket.key));
-    return group
-      ? { tabIds, title: group.title ?? "", color: group.color }
-      : { tabIds };
-  });
+    parts.push(
+      group
+        ? { tabIds, title: group.title ?? "", color: group.color }
+        : { tabIds },
+    );
+  }
+  return parts;
 }
 
 /**

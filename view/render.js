@@ -262,6 +262,9 @@ function cardHeading(bucket, options, windowId) {
     dot.style.background = bucket.color;
     heading.append(dot);
   }
+  if (bucket.pin) {
+    heading.append(pinIcon());
+  }
 
   heading.append(
     el("span", {

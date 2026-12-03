@@ -44,6 +44,8 @@ interface BucketInfo {
   color?: string;
   /** Muted text after the label. */
   hint?: string;
+  /** Set for the card of pinned tabs. */
+  pin?: boolean;
   /** Set for the window showing the view. */
   current?: boolean;
   /** Set if all tabs share this domain. */

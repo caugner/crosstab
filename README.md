@@ -4,7 +4,7 @@ A Firefox extension that shows all open tabs across windows on one page, so you 
 
 ## Features
 
-- **Group by** window, domain, domain + window, tab group, loaded state, last accessed, or created (Today, Yesterday, Last 7 days, Last 30 days, Older).
+- **Group by** window, domain, domain + window, tab group, loaded state, last accessed, or created (Today, Yesterday, Last 7 days, Last 30 days, Older). Grouped by tab group, pinned tabs get their own card.
 - **Sort by** recent activity, tab order, title, or URL, and **display** the title, URL, or both.
 - **Search** by title or URL, with open domains suggested as you type. `is:duplicate` shows only duplicates.
 - **Duplicates** (same URL, ignoring the `#fragment`) get a duplicate badge with the number of copies, which closes the other copies when clicked. `about:` pages are not counted.

@@ -467,3 +467,55 @@ test("tab group has no window hint with a single window", () => {
   const info = GROUPINGS.tabGroup(makeTab({ groupId: 7 }), context);
   assert.equal("hint" in info, false);
 });
+
+test("groupTabs by tab group", async (t) => {
+  const tabs = () => [
+    makeTab({ url: "https://a.test/1", pinned: true }),
+    makeTab({ url: "https://a.test/2", pinned: true, windowId: 2 }),
+    makeTab({ url: "https://a.test/3", groupId: 7, windowId: 2 }),
+    makeTab({ url: "https://a.test/4", groupId: 8 }),
+    makeTab({ url: "https://a.test/5" }),
+  ];
+  const options = { groupBy: "tabGroup", sortBy: "title" };
+
+  await t.test(
+    "pinned tabs get the first card, with a section per window",
+    () => {
+      const buckets = groupTabs(tabs(), options, CONTEXT);
+      assert.deepEqual(
+        buckets.map((bucket) => [bucket.id, bucket.tabs.length]),
+        [
+          ["pinned", 2],
+          ["tabGroup:8", 1],
+          ["tabGroup:7", 1],
+          ["tabGroup:-1", 1],
+        ],
+      );
+      assert.equal(buckets[0].pin, true);
+      assert.deepEqual(
+        buckets[0].sections?.map((section) => section.label),
+        ["Window 1", "Window 2 (Current)"],
+      );
+    },
+  );
+
+  await t.test("pinned tabs of one window have no sections", () => {
+    const [pinned] = groupTabs(
+      tabs().filter((tab) => tab.windowId === 1),
+      options,
+      CONTEXT,
+    );
+    assert.equal(pinned.id, "pinned");
+    assert.equal(pinned.sections, undefined);
+    assert.equal(pinned.hint, "Window 1");
+  });
+
+  await t.test("no pinned card without pinned tabs", () => {
+    const buckets = groupTabs(
+      tabs().filter((tab) => !tab.pinned),
+      options,
+      CONTEXT,
+    );
+    assert.ok(buckets.every((bucket) => bucket.id !== "pinned"));
+  });
+});

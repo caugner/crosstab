@@ -382,6 +382,12 @@ input[type="search"]::-moz-search-clear-button {
   display: inline;
 }
 
+h2 > .pin {
+  flex: none;
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
 .dot {
   flex: none;
   width: 0.75rem;
