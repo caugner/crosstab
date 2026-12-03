@@ -42,6 +42,8 @@ interface BucketInfo {
   /** Buckets sort by this first; without it, largest first. */
   order?: number;
   color?: string;
+  /** Muted text after the label. */
+  hint?: string;
   /** Set for the window showing the view. */
   current?: boolean;
   /** Set if all tabs share this domain. */

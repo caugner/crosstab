@@ -303,6 +303,18 @@ input[type="search"]::-moz-search-clear-button {
   font-size: 1.05rem;
 }
 
+.card h2 .hint {
+  /* Shrinks before the name does. */
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
 .card h2 .name {
   overflow: hidden;
   text-overflow: ellipsis;

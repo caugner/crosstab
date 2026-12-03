@@ -269,6 +269,9 @@ function cardHeading(bucket, options, windowId) {
       textContent: bucket.label,
       title: bucket.label,
     }),
+    ...(bucket.hint
+      ? [el("span", { className: "hint", textContent: bucket.hint })]
+      : []),
     visuallyHidden(`, ${count} ${count === 1 ? "tab" : "tabs"}`),
   );
   const header = el("header", { className: "card-header" }, heading);
