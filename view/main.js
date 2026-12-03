@@ -203,13 +203,11 @@ function updateMergeButtons() {
   } else if (unmirrorable) {
     disabled = true;
   } else {
-    const { tabCount, groupCount } = planMirror(
-      state.data.layout,
-      state.mirrorParts,
-      { targetWindowId: state.data.currentWindowId },
-    );
-    disabled = groupCount === 0;
-    $mirror.textContent = `${mirrorSummary(tabCount, groupCount)} in this window`;
+    const plan = planMirror(state.data.layout, state.mirrorParts, {
+      targetWindowId: state.data.currentWindowId,
+    });
+    disabled = plan.groupCount === 0;
+    $mirror.textContent = mirrorSummary(plan);
   }
   $reorganise.disabled = disabled;
   if (disabled) {
@@ -218,16 +216,30 @@ function updateMergeButtons() {
   $undoMerge.hidden = sessionStorage.getItem(UNDO_KEY) === null;
 }
 
-/**
- * @param {number} tabs
- * @param {number} groups
- */
-function mirrorSummary(tabs, groups) {
-  let grouping = $groupBy.selectedOptions[0].text.toLowerCase();
-  if (state.groupBy === "tabGroup" && state.ungroupedBy !== "none") {
-    grouping += `, then ${$ungroupedBy.selectedOptions[0].text.toLowerCase().replace("by ", "")},`;
+/** @param {Omit<MirrorPlan, "steps">} plan */
+function mirrorSummary({ tabCount, groupCount, keptCount }) {
+  if (state.groupBy !== "tabGroup") {
+    const grouping = $groupBy.selectedOptions[0].text.toLowerCase();
+    return `Group ${plural(tabCount, "tab")} by ${grouping} into ${plural(groupCount, "tab group")} in this window`;
   }
-  return `Group ${plural(tabs, "tab")} by ${grouping} into ${plural(groups, "tab group")}`;
+  const ungrouping = $ungroupedBy.selectedOptions[0].text.toLowerCase();
+  const newCount = groupCount - keptCount;
+  const clauses = [
+    ...(keptCount ? [`keeping ${plural(keptCount, "tab group")}`] : []),
+    ...(newCount
+      ? [
+          keptCount
+            ? `grouping the other tabs ${ungrouping} into ${plural(newCount, "new one")}`
+            : `grouping them ${ungrouping} into ${plural(newCount, "new tab group")}`,
+        ]
+      : []),
+  ];
+  return [
+    `Move ${plural(tabCount, "tab")} into this window`,
+    clauses.join(" and "),
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /**
@@ -259,7 +271,7 @@ function toMirrorParts(buckets) {
     const group = state.data.tabGroups.get(Number(bucket.key));
     parts.push(
       group
-        ? { tabIds, title: group.title ?? "", color: group.color }
+        ? { tabIds, title: group.title ?? "", color: group.color, kept: true }
         : { tabIds },
     );
   }
@@ -289,10 +301,7 @@ async function mergeWindows(asGroups) {
 
 async function mirrorGrouping() {
   const plan = await prepareMirror(state.mirrorParts);
-  if (
-    !plan.groupCount ||
-    !confirm(`${mirrorSummary(plan.tabCount, plan.groupCount)} in this window?`)
-  ) {
+  if (!plan.groupCount || !confirm(`${mirrorSummary(plan)}?`)) {
     return;
   }
   sessionStorage.setItem(UNDO_KEY, JSON.stringify(plan.snapshot));
