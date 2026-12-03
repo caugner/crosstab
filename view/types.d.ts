@@ -107,6 +107,8 @@ interface MirrorPart {
   title?: string;
   /** A `browser.tabGroups.Color`; picked in turn if unset. */
   color?: string;
+  /** Set if the part is an existing tab group. */
+  kept?: boolean;
 }
 
 interface MirrorPlan {
@@ -115,6 +117,8 @@ interface MirrorPlan {
   tabCount: number;
   /** Tab groups created. */
   groupCount: number;
+  /** Of those, the ones recreating an existing tab group. */
+  keptCount: number;
 }
 
 interface SavedGroup {

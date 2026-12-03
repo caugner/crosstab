@@ -255,18 +255,25 @@ test("planMirror", async (t) => {
         ],
         tabCount: 3,
         groupCount: 2,
+        keptCount: 0,
       },
     },
     {
-      name: "given color is kept",
-      parts: [{ tabIds: [21], title: "Work", color: "red" }],
+      name: "given color is kept, kept groups are counted",
+      parts: [
+        { tabIds: [21], title: "Work", color: "red", kept: true },
+        { tabIds: [20], title: "Window 2" },
+      ],
       expected: {
         steps: [
           { type: "moveTabs", tabIds: [21], index: -1 },
           { type: "group", tabIds: [21], title: "Work", color: "red" },
+          { type: "moveTabs", tabIds: [20], index: -1 },
+          { type: "group", tabIds: [20], title: "Window 2", color: "purple" },
         ],
-        tabCount: 1,
-        groupCount: 1,
+        tabCount: 2,
+        groupCount: 2,
+        keptCount: 1,
       },
     },
     {
@@ -276,13 +283,14 @@ test("planMirror", async (t) => {
         steps: [{ type: "moveTabs", tabIds: [20], index: -1 }],
         tabCount: 1,
         groupCount: 0,
+        keptCount: 0,
       },
     },
     {
       name: "pinned, private, closed, and view tabs stay",
       viewTabId: 12,
       parts: [{ tabIds: [10, 30, 99, 12], title: "x" }],
-      expected: { steps: [], tabCount: 0, groupCount: 0 },
+      expected: { steps: [], tabCount: 0, groupCount: 0, keptCount: 0 },
     },
     {
       name: "view tab moves after pinned tabs",
@@ -296,6 +304,7 @@ test("planMirror", async (t) => {
         ],
         tabCount: 1,
         groupCount: 1,
+        keptCount: 0,
       },
     },
   ];

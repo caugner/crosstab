@@ -155,7 +155,7 @@ export function planWindowMerge(
 export function planMirror(windows, parts, { targetWindowId, viewTabId }) {
   const target = windows.find((win) => win.id === targetWindowId);
   if (!target) {
-    return { steps: [], tabCount: 0, groupCount: 0 };
+    return { steps: [], tabCount: 0, groupCount: 0, keptCount: 0 };
   }
   const movable = new Set(
     windows
@@ -169,6 +169,7 @@ export function planMirror(windows, parts, { targetWindowId, viewTabId }) {
   const steps = [];
   let tabCount = 0;
   let groupCount = 0;
+  let keptCount = 0;
   for (const part of parts) {
     const tabIds = part.tabIds.filter((id) => movable.has(id));
     if (!tabIds.length) {
@@ -185,10 +186,13 @@ export function planMirror(windows, parts, { targetWindowId, viewTabId }) {
         color: part.color ?? COLORS[groupCount % COLORS.length],
       });
       groupCount++;
+      if (part.kept) {
+        keptCount++;
+      }
     }
   }
   if (!tabCount) {
-    return { steps: [], tabCount, groupCount };
+    return { steps: [], tabCount, groupCount, keptCount };
   }
 
   const viewTab = target.tabs.find((tab) => tab.id === viewTabId);
@@ -196,7 +200,7 @@ export function planMirror(windows, parts, { targetWindowId, viewTabId }) {
     const index = target.tabs.filter((tab) => tab.pinned).length;
     steps.unshift({ type: "moveTabs", tabIds: [viewTab.id], index });
   }
-  return { steps, tabCount, groupCount };
+  return { steps, tabCount, groupCount, keptCount };
 }
 
 /**
