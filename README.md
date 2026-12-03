@@ -4,7 +4,7 @@ A Firefox extension that shows all open tabs across windows on one page, so you 
 
 ## Features
 
-- **Group by** window, domain, domain + window, tab group, loaded state, last accessed, or created (Today, Yesterday, Last 7 days, Last 30 days, Older). Grouped by tab group, pinned tabs get their own card.
+- **Group by** window, domain, domain + window, tab group, loaded state, last accessed, or created (Today, Yesterday, Last 7 days, Last 30 days, Older). Grouped by tab group, pinned tabs get their own card, and **Ungrouped tabs** splits the tabs outside tab groups by window, domain, or both.
 - **Sort by** recent activity, tab order, title, or URL, and **display** the title, URL, or both.
 - **Search** by title or URL, with open domains suggested as you type. `is:duplicate` shows only duplicates.
 - **Duplicates** (same URL, ignoring the `#fragment`) get a duplicate badge with the number of copies, which closes the other copies when clicked. `about:` pages are not counted.
@@ -22,7 +22,7 @@ Clicking the toolbar button opens Crosstab, or moves it into the current window 
 - Firefox has no tab creation timestamp, so Crosstab records one when a tab opens. Tabs opened before installing it show as "Unknown" under "Created".
 - Tabs in private windows are listed (if the extension is allowed there) and their window is marked "(Private)".
 - Unloaded tabs (for example restored with the session, or unloaded by Firefox) are dimmed, which can be turned off under Customize.
-- Group by, Sort by, Display, Pinned tabs, and Mark unloaded tabs are remembered. Search resets when the page reloads.
+- Group by, Ungrouped tabs, Sort by, Display, Pinned tabs, and Mark unloaded tabs are remembered. Search resets when the page reloads.
 - Crosstab collects no data. It needs the `tabs`, `tabGroups`, and `sessions` permissions.
 
 ## Development

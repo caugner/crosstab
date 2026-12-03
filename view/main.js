@@ -13,6 +13,7 @@ import {
   GROUPINGS,
   groupTabs,
   PER_WINDOW_GROUPINGS,
+  UNGROUPED_BY,
   SORTERS,
   windowLabel,
 } from "./lib/grouping.js";
@@ -56,6 +57,7 @@ const WINDOW_DRAG_TYPE = "application/x-crosstab-window";
 
 const state = {
   groupBy: readChoice(localStorage, "groupBy", Object.keys(GROUPINGS)),
+  ungroupedBy: readChoice(localStorage, "ungroupedBy", UNGROUPED_BY),
   sortBy: readChoice(localStorage, "sortBy", Object.keys(SORTERS)),
   label: readChoice(localStorage, "label", LABEL_MODES),
   pinnedTabs: readChoice(localStorage, "pinnedTabs", PINNED_MODES),
@@ -63,7 +65,7 @@ const state = {
   query: "",
   /** @type {Set<string>} IDs of expanded buckets. */
   expanded: new Set(),
-  /** @type {{groupBy: string, columns: string[][], ranks: Map<number, number>} | null} */
+  /** @type {{groupBy: string, ungroupedBy: string, columns: string[][], ranks: Map<number, number>} | null} */
   layout: null,
   /** @type {MirrorPart[]} The shown buckets, for "Mirror grouping". */
   mirrorParts: [],
@@ -101,6 +103,8 @@ const $searchStatus = byId("search-status", HTMLElement);
 const $search = byId("search", HTMLInputElement);
 const $searchClear = byId("search-clear", HTMLButtonElement);
 const $groupBy = byId("group-by", HTMLSelectElement);
+const $ungroupedBy = byId("ungrouped-by", HTMLSelectElement);
+const $ungroupedByLabel = byId("ungrouped-by-label", HTMLLabelElement);
 const $sortBy = byId("sort-by", HTMLSelectElement);
 const $suggestions = byId("search-suggestions", HTMLDataListElement);
 const $label = byId("label", HTMLSelectElement);
@@ -219,7 +223,10 @@ function updateMergeButtons() {
  * @param {number} groups
  */
 function mirrorSummary(tabs, groups) {
-  const grouping = $groupBy.selectedOptions[0].text.toLowerCase();
+  let grouping = $groupBy.selectedOptions[0].text.toLowerCase();
+  if (state.groupBy === "tabGroup" && state.ungroupedBy !== "none") {
+    grouping += `, then ${$ungroupedBy.selectedOptions[0].text.toLowerCase().replace("by ", "")},`;
+  }
   return `Group ${plural(tabs, "tab")} by ${grouping} into ${plural(groups, "tab group")}`;
 }
 
@@ -239,7 +246,14 @@ function toMirrorParts(buckets) {
     }
     const tabIds = bucket.tabs.map((tab) => tab.id);
     if (!bucket.id.startsWith("tabGroup:")) {
-      parts.push({ tabIds, title: bucket.label });
+      // Without "(Current)" or "(Private)", which would go stale.
+      const title = bucket.id.startsWith("window:")
+        ? windowLabel(Number(bucket.key), false, {
+            windowOrder: state.data.windowOrder,
+            currentWindowId: -1,
+          })
+        : bucket.label;
+      parts.push({ tabIds, title });
       continue;
     }
     const group = state.data.tabGroups.get(Number(bucket.key));
@@ -473,6 +487,8 @@ function render({ fresh = false } = {}) {
     return;
   }
   const { data, groupBy, sortBy, expanded } = state;
+  const ungroupedBy = groupBy === "tabGroup" ? state.ungroupedBy : "none";
+  $ungroupedByLabel.hidden = groupBy !== "tabGroup";
   $cards.dataset.groupBy = groupBy;
   const gap = parseFloat(getComputedStyle($cards).columnGap) || 0;
   const count = columnCount($cards.clientWidth, COLUMN_MIN_WIDTH, gap);
@@ -480,6 +496,7 @@ function render({ fresh = false } = {}) {
     !fresh &&
     ($cards.matches(":hover") || cardsFocused()) &&
     state.layout?.groupBy === groupBy &&
+    state.layout.ungroupedBy === ungroupedBy &&
     state.layout.columns.length === count
       ? state.layout
       : null;
@@ -487,7 +504,7 @@ function render({ fresh = false } = {}) {
   const tabs = filterTabs(data.tabs, state.query, data.urlCounts);
   const buckets = groupTabs(
     tabs,
-    { groupBy, sortBy, ranks: previous?.ranks },
+    { groupBy, sortBy, ungroupedBy, ranks: previous?.ranks },
     data,
   );
   state.mirrorParts = toMirrorParts(buckets);
@@ -520,7 +537,7 @@ function render({ fresh = false } = {}) {
     expanded,
     previous: previous?.columns,
   });
-  state.layout = { groupBy, columns, ranks: rankTabs(buckets) };
+  state.layout = { groupBy, ungroupedBy, columns, ranks: rankTabs(buckets) };
 
   const bucketsById = new Map(buckets.map((bucket) => [bucket.id, bucket]));
   showCards(
@@ -567,6 +584,7 @@ function renderFresh() {
 }
 
 $groupBy.value = state.groupBy;
+$ungroupedBy.value = state.ungroupedBy;
 $sortBy.value = state.sortBy;
 $label.value = state.label;
 $pinnedTabs.value = state.pinnedTabs;
@@ -606,6 +624,7 @@ $duplicates.addEventListener("click", () => {
 });
 for (const [$select, key] of /** @type {const} */ ([
   [$groupBy, "groupBy"],
+  [$ungroupedBy, "ungroupedBy"],
   [$sortBy, "sortBy"],
   [$label, "label"],
   [$pinnedTabs, "pinnedTabs"],

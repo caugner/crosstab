@@ -468,41 +468,106 @@ test("tab group has no window hint with a single window", () => {
   assert.equal("hint" in info, false);
 });
 
-test("groupTabs by tab group", async (t) => {
+test("groupTabs by tab group, ungrouped by", async (t) => {
   const tabs = () => [
     makeTab({ url: "https://a.test/1", pinned: true }),
     makeTab({ url: "https://a.test/2", pinned: true, windowId: 2 }),
     makeTab({ url: "https://a.test/3", groupId: 7, windowId: 2 }),
     makeTab({ url: "https://a.test/4", groupId: 8 }),
     makeTab({ url: "https://a.test/5" }),
+    makeTab({ url: "https://a.test/6", windowId: 2 }),
+    makeTab({ url: "https://b.test/1" }),
+    makeTab({ url: "https://c.test/1", windowId: 2 }),
   ];
-  const options = { groupBy: "tabGroup", sortBy: "title" };
+  const ids = (/** @type {string} */ ungroupedBy) =>
+    groupTabs(
+      tabs(),
+      { groupBy: "tabGroup", sortBy: "title", ungroupedBy },
+      CONTEXT,
+    ).map((bucket) => [bucket.id, bucket.tabs.length]);
 
-  await t.test(
-    "pinned tabs get the first card, with a section per window",
-    () => {
-      const buckets = groupTabs(tabs(), options, CONTEXT);
-      assert.deepEqual(
-        buckets.map((bucket) => [bucket.id, bucket.tabs.length]),
-        [
-          ["pinned", 2],
-          ["tabGroup:8", 1],
-          ["tabGroup:7", 1],
-          ["tabGroup:-1", 1],
-        ],
-      );
-      assert.equal(buckets[0].pin, true);
-      assert.deepEqual(
-        buckets[0].sections?.map((section) => section.label),
-        ["Window 1", "Window 2 (Current)"],
-      );
+  const cases = [
+    {
+      name: "one ungrouped card by default",
+      ungroupedBy: "none",
+      expected: [
+        ["pinned", 2],
+        ["tabGroup:8", 1],
+        ["tabGroup:7", 1],
+        ["tabGroup:-1", 4],
+      ],
     },
-  );
+    {
+      name: "by window",
+      ungroupedBy: "window",
+      expected: [
+        ["pinned", 2],
+        ["tabGroup:8", 1],
+        ["tabGroup:7", 1],
+        ["window:1", 2],
+        ["window:2", 2],
+      ],
+    },
+    {
+      name: "by domain, collecting single tabs",
+      ungroupedBy: "domain",
+      expected: [
+        ["pinned", 2],
+        ["tabGroup:8", 1],
+        ["tabGroup:7", 1],
+        ["domain:a.test", 2],
+        ["domain:(other)", 2],
+      ],
+    },
+    {
+      name: "by domain + window",
+      ungroupedBy: "domainWindow",
+      expected: [
+        ["pinned", 2],
+        ["tabGroup:8", 1],
+        ["tabGroup:7", 1],
+        ["domainWindow:a.test", 2],
+        ["domainWindow:(other)", 2],
+      ],
+    },
+  ];
+  for (const { name, ungroupedBy, expected } of cases) {
+    await t.test(name, () => assert.deepEqual(ids(ungroupedBy), expected));
+  }
+
+  await t.test("split cards are marked as holding only ungrouped tabs", () => {
+    const [, , , first] = groupTabs(
+      tabs(),
+      { groupBy: "tabGroup", sortBy: "title", ungroupedBy: "window" },
+      CONTEXT,
+    );
+    assert.equal(first.hint, "Ungrouped");
+    assert.equal(first.current, false);
+    const [, , , single] = groupTabs(
+      tabs(),
+      { groupBy: "tabGroup", sortBy: "title" },
+      CONTEXT,
+    );
+    assert.equal(single.hint, undefined);
+  });
+
+  await t.test("pinned tabs get a section per window", () => {
+    const [pinned] = groupTabs(
+      tabs(),
+      { groupBy: "tabGroup", sortBy: "title" },
+      CONTEXT,
+    );
+    assert.equal(pinned.pin, true);
+    assert.deepEqual(
+      pinned.sections?.map((section) => section.label),
+      ["Window 1", "Window 2 (Current)"],
+    );
+  });
 
   await t.test("pinned tabs of one window have no sections", () => {
     const [pinned] = groupTabs(
       tabs().filter((tab) => tab.windowId === 1),
-      options,
+      { groupBy: "tabGroup", sortBy: "title" },
       CONTEXT,
     );
     assert.equal(pinned.id, "pinned");
@@ -513,9 +578,19 @@ test("groupTabs by tab group", async (t) => {
   await t.test("no pinned card without pinned tabs", () => {
     const buckets = groupTabs(
       tabs().filter((tab) => !tab.pinned),
-      options,
+      { groupBy: "tabGroup", sortBy: "title" },
       CONTEXT,
     );
     assert.ok(buckets.every((bucket) => bucket.id !== "pinned"));
+  });
+
+  await t.test("is ignored by other groupings", () => {
+    const options = { groupBy: "domain", sortBy: "title" };
+    assert.deepEqual(
+      groupTabs(tabs(), { ...options, ungroupedBy: "window" }, CONTEXT).map(
+        (bucket) => bucket.id,
+      ),
+      groupTabs(tabs(), options, CONTEXT).map((bucket) => bucket.id),
+    );
   });
 });

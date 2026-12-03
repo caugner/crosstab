@@ -92,6 +92,9 @@ const SECTIONINGS = {
 /** Groupings that list tabs per window, where each window's active tab matters. */
 export const PER_WINDOW_GROUPINGS = new Set(["window", "domainWindow"]);
 
+/** What to group the tabs outside tab groups by, when grouped by tab group. */
+export const UNGROUPED_BY = ["none", "window", "domain", "domainWindow"];
+
 /** Groupings whose single-tab buckets are collected into one bucket. */
 const COLLECTING = new Set(["domain", "domainWindow"]);
 
@@ -178,11 +181,16 @@ function partition(tabs, infoOf) {
  * @param {object} options
  * @param {string} options.groupBy
  * @param {string} options.sortBy
+ * @param {string} [options.ungroupedBy] One of `UNGROUPED_BY`, used when grouped by tab group.
  * @param {Map<number, number> | null} [options.ranks] Previous row positions to keep, if any.
  * @param {GroupingContext} context
  * @returns {Bucket[]}
  */
-export function groupTabs(tabs, { groupBy, sortBy, ranks = null }, context) {
+export function groupTabs(
+  tabs,
+  { groupBy, sortBy, ungroupedBy = "none", ranks = null },
+  context,
+) {
   const sort = SORTERS[sortBy](context);
   /** @type {TabComparator} */
   const sorter = (a, b) => Number(b.pinned) - Number(a.pinned) || sort(a, b);
@@ -194,21 +202,24 @@ export function groupTabs(tabs, { groupBy, sortBy, ranks = null }, context) {
     : sorter;
   const sorted = tabs.toSorted(comparator);
   if (groupBy === "tabGroup") {
-    return tabGroupBuckets(sorted, context);
+    return tabGroupBuckets(sorted, ungroupedBy, context);
   }
   return bucketsOf(sorted, groupBy, context);
 }
 
 /**
- * Pinned tabs first, then each tab group and the other tabs.
+ * Pinned tabs first, then each tab group, then the other tabs.
  *
  * @param {TabInfo[]} sorted
+ * @param {string} ungroupedBy
  * @param {GroupingContext} context
  * @returns {Bucket[]}
  */
-function tabGroupBuckets(sorted, context) {
+function tabGroupBuckets(sorted, ungroupedBy, context) {
   const pinned = sorted.filter((tab) => tab.pinned);
   const rest = sorted.filter((tab) => !tab.pinned);
+  const inGroup = (/** @type {TabInfo} */ tab) =>
+    context.tabGroups.has(tab.groupId);
 
   /** @type {Bucket[]} */
   const buckets = [];
@@ -228,7 +239,20 @@ function tabGroupBuckets(sorted, context) {
           }),
     });
   }
-  buckets.push(...bucketsOf(rest, "tabGroup", context));
+  buckets.push(...bucketsOf(rest.filter(inGroup), "tabGroup", context));
+  const ungrouped = rest.filter((tab) => !inGroup(tab));
+  if (ungroupedBy === "none") {
+    buckets.push(...bucketsOf(ungrouped, "tabGroup", context));
+  } else {
+    // The cards hold only the ungrouped tabs, so they are not the window's.
+    buckets.push(
+      ...bucketsOf(ungrouped, ungroupedBy, context).map((bucket) => ({
+        ...bucket,
+        hint: "Ungrouped",
+        current: false,
+      })),
+    );
+  }
   return buckets;
 }
 
