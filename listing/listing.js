@@ -4,9 +4,10 @@ export const ICON = "listing/icon-128.png";
 
 /**
  * View settings per screenshot, in listing order. `drag` shows one window's
- * card (by "Window N") being dragged onto another's.
+ * card (by "Window N") being dragged onto another's, and `customize` opens
+ * the Customize panel.
  *
- * @type {{file: string, caption: string, settings: Record<string, string>, drag?: {from: number, to: number}}[]}
+ * @type {{file: string, caption: string, settings: Record<string, string>, drag?: {from: number, to: number}, customize?: true}[]}
  */
 export const SCREENSHOTS = [
   {
@@ -21,8 +22,14 @@ export const SCREENSHOTS = [
   },
   {
     file: "listing/screenshots/3-tab-group.png",
-    caption: "Grouped by tab group.",
-    settings: { groupBy: "tabGroup", sortBy: "order", label: "title" },
+    caption:
+      "Grouped by tab group, with the other tabs grouped by domain and window.",
+    settings: {
+      groupBy: "tabGroup",
+      ungroupedBy: "domainWindow",
+      sortBy: "order",
+      label: "title",
+    },
   },
   {
     file: "listing/screenshots/4-created.png",
@@ -31,8 +38,10 @@ export const SCREENSHOTS = [
   },
   {
     file: "listing/screenshots/5-loaded.png",
-    caption: "Grouped by whether Firefox has loaded the tabs.",
+    caption:
+      "Grouped by whether Firefox has loaded the tabs, with Customize open.",
     settings: { groupBy: "loaded", sortBy: "recent", label: "title" },
+    customize: true,
   },
   {
     file: "listing/screenshots/6-merge-window.png",
@@ -69,6 +78,7 @@ export const DEMO_WINDOWS = [
         unloaded: true,
       },
       { url: "https://github.com/caugner/crosstab", age: 0, pinned: true },
+      { url: "https://github.com/mozilla/web-ext", age: 2 },
     ],
     groups: [{ title: "MDN", color: "blue", tabs: [0, 1, 2, 3] }],
   },
@@ -106,6 +116,8 @@ export const DEMO_WINDOWS = [
         pinned: true,
       },
       { url: "https://www.w3.org/", age: 25, unloaded: true },
+      { url: "https://github.com/mdn/content", age: 4 },
+      { url: "https://en.wikipedia.org/wiki/Mozilla", age: 12 },
     ],
     groups: [{ title: "Compat", color: "green", tabs: [0, 1] }],
   },

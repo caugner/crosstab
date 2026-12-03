@@ -63,17 +63,23 @@ try {
   // The view caches creation times, so reload after faking them.
   await driver.navigate().refresh();
 
-  for (const { file, settings, drag } of SCREENSHOTS) {
+  for (const { file, settings, drag, customize } of SCREENSHOTS) {
     await driver.executeScript(applySettings, settings);
     await driver.sleep(500);
     if (drag) {
       await driver.executeScript(showDrag, drag);
+    }
+    if (customize) {
+      await toggleCustomize(driver);
     }
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, await driver.takeScreenshot(), "base64");
     console.log(`Saved ${file}`);
     if (drag) {
       await driver.executeScript(endDrag);
+    }
+    if (customize) {
+      await toggleCustomize(driver);
     }
   }
 } finally {
@@ -159,14 +165,23 @@ async function setupDemo(windows, day, done) {
   done();
 }
 
+/** Opens or closes the Customize panel, and waits for it to slide. */
+async function toggleCustomize(
+  /** @type {import("selenium-webdriver").WebDriver} */ driver,
+) {
+  await driver.executeScript("document.getElementById('customize').click()");
+  await driver.sleep(800);
+}
+
 /**
  * Runs in the Crosstab page.
  *
  * @param {Record<string, string>} settings
  */
-function applySettings({ groupBy, sortBy, label }) {
+function applySettings({ groupBy, ungroupedBy = "none", sortBy, label }) {
   for (const [id, value] of Object.entries({
     "group-by": groupBy,
+    "ungrouped-by": ungroupedBy,
     "sort-by": sortBy,
     label,
   })) {
