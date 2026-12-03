@@ -193,7 +193,52 @@ export function groupTabs(tabs, { groupBy, sortBy, ranks = null }, context) {
         sorter(a, b)
     : sorter;
   const sorted = tabs.toSorted(comparator);
+  if (groupBy === "tabGroup") {
+    return tabGroupBuckets(sorted, context);
+  }
+  return bucketsOf(sorted, groupBy, context);
+}
 
+/**
+ * Pinned tabs first, then each tab group and the other tabs.
+ *
+ * @param {TabInfo[]} sorted
+ * @param {GroupingContext} context
+ * @returns {Bucket[]}
+ */
+function tabGroupBuckets(sorted, context) {
+  const pinned = sorted.filter((tab) => tab.pinned);
+  const rest = sorted.filter((tab) => !tab.pinned);
+
+  /** @type {Bucket[]} */
+  const buckets = [];
+  if (pinned.length) {
+    const sections = partition(pinned, (tab) => GROUPINGS.window(tab, context));
+    buckets.push({
+      key: "pinned",
+      label: "Pinned",
+      pin: true,
+      id: "pinned",
+      // A single window needs no headings, but is named if there are several.
+      ...(sections.length > 1
+        ? { sections, tabs: sections.flatMap((section) => section.tabs) }
+        : {
+            tabs: pinned,
+            ...(context.windowOrder.size > 1 && { hint: sections[0].label }),
+          }),
+    });
+  }
+  buckets.push(...bucketsOf(rest, "tabGroup", context));
+  return buckets;
+}
+
+/**
+ * @param {TabInfo[]} sorted
+ * @param {string} groupBy
+ * @param {GroupingContext} context
+ * @returns {Bucket[]}
+ */
+function bucketsOf(sorted, groupBy, context) {
   const sectionOf = SECTIONINGS[groupBy];
   let parts = partition(sorted, (tab) => GROUPINGS[groupBy](tab, context));
   if (COLLECTING.has(groupBy)) {
