@@ -106,6 +106,10 @@ h1 img {
   color: var(--muted);
 }
 
+.controls label[hidden] {
+  display: none;
+}
+
 input[type="search"],
 select {
   padding: 0.4rem 0.75rem;
