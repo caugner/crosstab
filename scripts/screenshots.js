@@ -171,8 +171,24 @@ async function setupDemo(windows, day, done) {
   const unloaded = windows.flatMap((win, i) =>
     win.tabs.flatMap((tab, j) => (tab.unloaded ? [created[i].tabIds[j]] : [])),
   );
+  // Access the tabs in tab strip order, so sorting by recency is stable and
+  // keeps each tab group together.
+  const [self] = await browser.tabs.query({
+    active: true,
+    windowId: current.id,
+  });
+  // Focusing a window also accesses its active tab, so visit one at a time.
+  for (const { windowId } of created.toReversed()) {
+    await browser.windows.update(windowId, { focused: true });
+    for (const { id } of await browser.tabs.query({ windowId })) {
+      if (id !== undefined && id !== self.id && !unloaded.includes(id)) {
+        await browser.tabs.update(id, { active: true });
+        await sleep(50);
+      }
+    }
+  }
+  await browser.tabs.update(self.id ?? -1, { active: true });
   await browser.tabs.discard(unloaded);
-  await browser.windows.update(current.id ?? -1, { focused: true });
   done();
 }
 

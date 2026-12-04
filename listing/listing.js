@@ -40,7 +40,7 @@ export const SCREENSHOTS = [
     file: "listing/screenshots/5-loaded.png",
     caption:
       "Grouped by whether Firefox has loaded the tabs, with Customize open.",
-    settings: { groupBy: "loaded", sortBy: "recent", label: "title" },
+    settings: { groupBy: "loaded", sortBy: "order", label: "title" },
     customize: true,
   },
   {
