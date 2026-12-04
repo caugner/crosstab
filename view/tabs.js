@@ -195,6 +195,27 @@ export async function prepareWindowMerge(sourceWindowId, targetWindowId) {
 }
 
 /**
+ * Plans moving one tab to the end of another window.
+ *
+ * @param {number} tabId
+ * @param {number} targetWindowId
+ */
+export async function prepareTabMove(tabId, targetWindowId) {
+  const [windows, groups] = await Promise.all([
+    browser.windows.getAll({ populate: true, windowTypes: ["normal"] }),
+    browser.tabGroups.query({}),
+  ]);
+  const source = windows.find((win) =>
+    win.tabs?.some(({ id }) => id === tabId),
+  );
+  return planWindowMerge(windows.map(toLayoutWindow), groups, {
+    sourceWindowId: source?.id ?? -1,
+    targetWindowId,
+    only: new Set([tabId]),
+  });
+}
+
+/**
  * Brings this view to the front, if a window merge moved it along.
  *
  * @param {{targetWindowId: number, movedViewTabId?: number}} plan
