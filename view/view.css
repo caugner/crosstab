@@ -273,7 +273,7 @@ input[type="search"]::-moz-search-clear-button {
 
 .card {
   /* Width of the rows' close slots, which the header count is centered over. */
-  --close-slot: 2rem;
+  --close-slot: 2.25rem;
   margin-bottom: 1rem;
   padding: 0.75rem;
   border: 1.5px solid transparent;
@@ -553,17 +553,23 @@ button.dup:hover {
 }
 
 .close:hover {
-  background: var(--border);
+  /* Like Firefox View's. */
+  background: light-dark(#d2c8ec, #75669f);
   color: var(--text);
 }
 
-/* Stacks the pin and the "×" in one cell, so every row's slot has the same width. */
+/* Stacks the pin and the cross in one cell, so every row's slot has the same width. */
 .card li .close {
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  width: var(--close-slot);
-  padding-inline: 0;
+  /* Like Firefox View's, inset in the slot to clear the row's edge. */
+  --size: 1.875rem;
+  width: var(--size);
+  aspect-ratio: 1;
+  margin-inline: calc((var(--close-slot) - var(--size)) / 2);
+  padding: 0;
+  border-radius: 50%;
 }
 
 .card li .close > * {
@@ -579,6 +585,16 @@ button.close .pin + .x,
   visibility: visible;
 }
 
+/* A glyph would sit off-center, as fonts place "×" low in the line. */
+.x {
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  mask-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="1.75" stroke-linecap="round"><path d="m3 3 10 10m0-10L3 13"/></svg>');
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
 .pin {
   width: 0.75em;
   height: 0.75em;
@@ -591,6 +607,7 @@ button.close .pin + .x,
 
 @media (forced-colors: active) {
   .pin,
+  .x,
   .merge-icon {
     background: CanvasText;
   }

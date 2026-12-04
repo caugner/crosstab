@@ -233,7 +233,7 @@ function closeButton(tab, onClose) {
     },
     // A pinned tab shows its pin until the row is hovered or focused.
     ...(tab.pinned ? [pinIcon()] : []),
-    el("span", { className: "x", textContent: "×" }),
+    el("span", { className: "x", ariaHidden: "true" }),
   );
   close.addEventListener("click", () => onClose([tab]));
   return focusable(close, `close:${tab.id}`);
