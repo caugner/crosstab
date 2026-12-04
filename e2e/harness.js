@@ -324,28 +324,35 @@ export async function pickTarget(driver, sourceId, targetNumber) {
  * @returns {Promise<Map<string, number>>} Duration per animated pseudo-element.
  */
 export async function recordAnimations(driver, cardCount) {
-  const seen = new Map();
+  // Collected in the page every frame, as polling over WebDriver can take
+  // longer than an animation on slow machines.
+  await driver.executeScript(`
+    const seen = (window.__animations = {});
+    (function collect() {
+      for (const animation of document.getAnimations()) {
+        seen[animation.effect.pseudoElement] = animation.effect.getTiming().duration;
+      }
+      window.__collecting = requestAnimationFrame(collect);
+    })();
+  `);
   let doneAt = 0;
   const startedAt = Date.now();
   while (!doneAt || Date.now() - doneAt < 1000) {
-    if (Date.now() - startedAt > 10_000) {
+    if (Date.now() - startedAt > 20_000) {
       throw new Error(`Never got ${cardCount} cards`);
     }
-    const { cards, animations } = await driver.executeScript(`return {
-      cards: document.querySelectorAll(".card").length,
-      animations: document.getAnimations().map((animation) => [
-        animation.effect.pseudoElement,
-        animation.effect.getTiming().duration,
-      ]),
-    }`);
-    for (const [pseudo, duration] of animations) {
-      seen.set(pseudo, duration);
-    }
+    const cards = await driver.executeScript(
+      `return document.querySelectorAll(".card").length`,
+    );
     if (cards === cardCount && !doneAt) {
       doneAt = Date.now();
     }
   }
-  return seen;
+  const seen = await driver.executeScript(`
+    cancelAnimationFrame(window.__collecting);
+    return window.__animations;
+  `);
+  return new Map(Object.entries(seen));
 }
 
 /**

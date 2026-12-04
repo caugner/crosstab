@@ -237,3 +237,23 @@ test("the source card flows into the target", async () => {
     JSON.stringify([...animations]),
   );
 });
+
+test("the source card flows into the target despite reloads meanwhile", async () => {
+  const { windows } = await readState(driver);
+  // Slow loads, so a reload starts while the animated load is under way.
+  await page(`
+    const getAll = browser.windows.getAll;
+    browser.windows.getAll = (...args) =>
+      new Promise((resolve) => setTimeout(resolve, 1500)).then(() => getAll(...args));
+    const id = setInterval(() => dispatchEvent(new Event("focus")), 30);
+    setTimeout(() => clearInterval(id), 5000);
+  `);
+  await pickTarget(driver, windows[1].id, 3);
+  await answerConfirm(driver, true);
+  const animations = await recordAnimations(driver, 3);
+  assert.equal(
+    animations.get("::view-transition-group(merge-source)"),
+    500,
+    JSON.stringify([...animations]),
+  );
+});

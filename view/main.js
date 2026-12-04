@@ -131,9 +131,14 @@ let renderPending = false;
 let mergeMenuSourceId = /** @type {number | null} */ (null);
 
 let latestLoad = 0;
+/** @type {(() => void) | null} Passed on to newer loads, e.g. an animated merge. */
+let pendingShow = null;
 /** @param {() => void} [show] Renders the loaded data. */
-async function load(show = render) {
+async function load(show) {
   const current = ++latestLoad;
+  if (show) {
+    pendingShow = show;
+  }
   let data;
   try {
     data = await loadTabData();
@@ -148,7 +153,9 @@ async function load(show = render) {
   }
   state.data = data;
   updateSuggestions();
-  show();
+  const showNow = pendingShow ?? render;
+  pendingShow = null;
+  showNow();
 }
 
 let pending = 0;
