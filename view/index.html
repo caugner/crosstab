@@ -17,8 +17,7 @@
           </h1>
           <span id="count"
             ><span id="tab-count"></span
-            ><span id="duplicates-sep" hidden> &middot; </span
-            ><button id="duplicates" type="button" hidden></button
+            ><button id="duplicates" class="dup" type="button" hidden></button
           ></span>
           <span id="search-status" class="visually-hidden" role="status"></span>
         </div>
@@ -45,6 +44,7 @@
             </button>
           </div>
           <button id="undo-merge" type="button" hidden>Undo reorganise</button>
+          <button id="undo-clean-up" type="button" hidden></button>
         </div>
       </div>
       <div class="controls">
@@ -110,6 +110,30 @@
       <div id="merge-menu-title" class="menu-title"></div>
       <div id="merge-menu-items"></div>
     </div>
+    <dialog id="clean-up-dialog" aria-labelledby="clean-up-title">
+      <h2 id="clean-up-title">Close duplicate tabs</h2>
+      <p class="clean-up-hint">
+        Choose a tab to keep instead, or
+        <button id="clean-up-show-list" type="button">
+          show all duplicates in the list</button
+        >.
+      </p>
+      <section id="clean-up-set" class="card">
+        <header class="card-header">
+          <h2 id="clean-up-progress" aria-live="polite"></h2>
+        </header>
+        <div
+          id="clean-up-list"
+          role="radiogroup"
+          aria-label="Tab to keep"
+        ></div>
+      </section>
+      <div class="dialog-buttons">
+        <button id="clean-up-cancel" type="button">Cancel</button>
+        <button id="clean-up-skip" type="button">Skip</button>
+        <button id="clean-up-confirm" type="button"></button>
+      </div>
+    </dialog>
     <aside id="customize-panel" aria-labelledby="customize-title" inert>
       <div class="panel-header">
         <h2 id="customize-title">Customize</h2>

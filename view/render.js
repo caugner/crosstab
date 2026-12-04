@@ -5,7 +5,7 @@ import {
   visibleTabs,
 } from "./lib/layout.js";
 import { closableTabs } from "./lib/filter.js";
-import { GROUP_COLORS, groupName } from "./lib/grouping.js";
+import { GROUP_COLORS, groupName, windowLabel } from "./lib/grouping.js";
 import { displayPath, displayUrl, domainOf, duplicateKey } from "./lib/url.js";
 
 const FALLBACK_ICON = "../icons/globe.svg";
@@ -127,7 +127,7 @@ function duplicateBadge(tab, copies, others, onCloseCopies) {
       visuallyHidden(note),
     );
   }
-  const label = `Close ${others} other ${others === 1 ? "tab" : "tabs"} with this URL`;
+  const label = `Review ${copies} copies of this URL`;
   const badge = el("button", {
     className: "dup",
     textContent: String(copies),
@@ -418,4 +418,133 @@ export function renderColumns(columns, options) {
 
 export function renderEmpty() {
   return el("p", { className: "empty", textContent: "No matching tabs." });
+}
+
+/**
+ * @typedef {object} CleanUpOptions
+ * @property {import("./lib/grouping.js").GroupingContext} context
+ * @property {boolean} markUnloaded Whether to dim unloaded tabs.
+ * @property {(tab: TabInfo) => boolean} canKeep Whether this copy can be kept instead.
+ * @property {(tab: TabInfo) => void} onKeep Keeps this copy instead.
+ * @property {(tab: TabInfo) => void} onClose Closes this copy now.
+ */
+
+/**
+ * @param {TabInfo} tab
+ * @param {import("./lib/grouping.js").GroupingContext} context
+ */
+function cleanUpTooltip(tab, context) {
+  const group = context.tabGroups.get(tab.groupId);
+  return [
+    tab.title,
+    tab.url,
+    windowLabel(tab.windowId, tab.incognito, context),
+    ...(group ? [`Tab group: ${groupName(group)}`] : []),
+    ...(tab.pinned ? ["Pinned"] : []),
+    ...(tab.active ? ["Active tab of its window"] : []),
+    ...(tab.discarded ? ["Unloaded"] : []),
+    ...(tab.lastAccessed
+      ? [`Last used: ${new Date(tab.lastAccessed).toLocaleString()}`]
+      : []),
+  ].join("\n");
+}
+
+/**
+ * @param {TabInfo} tab
+ * @param {"keep" | "kept" | "close"} role Whether the tab is the one kept,
+ *   another that stays open, or one to close.
+ * @param {BucketInfo} bucket
+ * @param {CleanUpOptions} options
+ */
+function cleanUpRow(
+  tab,
+  role,
+  bucket,
+  { context, markUnloaded, canKeep, onKeep, onClose },
+) {
+  const classes = ["tab"];
+  if (tab.active) {
+    classes.push("active");
+  }
+  if (tab.discarded && markUnloaded) {
+    classes.push("discarded");
+  }
+  const keep = el(
+    "button",
+    {
+      className: classes.join(" "),
+      type: "button",
+      role: "radio",
+      ariaChecked: String(role === "keep"),
+      tabIndex: role === "keep" ? 0 : -1,
+      title: cleanUpTooltip(tab, context),
+    },
+    favicon(tab),
+    tabLabel(tab, "both", bucket),
+    visuallyHidden(
+      { keep: " (kept)", kept: " (kept open)", close: " (will be closed)" }[
+        role
+      ],
+    ),
+  );
+  if (role !== "keep" && !canKeep(tab)) {
+    keep.ariaDisabled = "true";
+    keep.title += "\n\nPinned tabs are kept open, see Customize";
+  } else {
+    keep.addEventListener("click", () => onKeep(tab));
+  }
+
+  const li = el(
+    "li",
+    { className: role === "close" ? "closing" : "keeping" },
+    focusable(keep, `keep:${tab.id}`),
+    role === "close"
+      ? closeButton(tab, () => onClose(tab))
+      : role === "kept"
+        ? pinMarker()
+        : el(
+            "span",
+            { className: "close", ariaHidden: "true" },
+            ...(tab.pinned ? [pinIcon()] : []),
+          ),
+  );
+  if (tab.pinned) {
+    li.classList.add("pinned");
+  }
+  const group = context.tabGroups.get(tab.groupId);
+  if (group) {
+    li.classList.add("grouped");
+    li.style.setProperty("--group-color", GROUP_COLORS[group.color] ?? "");
+  }
+  return li;
+}
+
+/**
+ * A duplicate set's tabs in the sections of the current grouping.
+ *
+ * @param {Bucket[]} buckets
+ * @param {CleanUpStep} step
+ * @param {CleanUpOptions} options
+ */
+export function renderCleanUpStep(buckets, step, options) {
+  /** @param {TabInfo} tab */
+  const role = (tab) =>
+    tab === step.keep ? "keep" : step.kept.includes(tab) ? "kept" : "close";
+  return buckets.flatMap((bucket) =>
+    (bucket.sections ?? [bucket]).flatMap((section) => [
+      el("h3", {
+        textContent:
+          section === bucket
+            ? bucket.label
+            : `${bucket.label} · ${section.label}`,
+      }),
+      el(
+        "ul",
+        {},
+        ...section.tabs.map((tab) =>
+          cleanUpRow(tab, role(tab), bucket, options),
+        ),
+      ),
+    ]),
+  );
 }

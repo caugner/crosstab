@@ -309,6 +309,99 @@ export async function closeTabs(tabs) {
   }
 }
 
+/** Firefox lists at most this many recently closed sessions. */
+const MAX_RECENTLY_CLOSED = 25;
+
+/** How long to wait for closed tabs to show up as recently closed. */
+const SESSIONS_TIMEOUT = 2000;
+const SESSIONS_POLL = 50;
+
+async function recentlyClosed() {
+  return browser.sessions.getRecentlyClosed({
+    maxResults: MAX_RECENTLY_CLOSED,
+  });
+}
+
+/**
+ * Closes the tabs, returning the session IDs to restore those that closed
+ * with. A tab that was the last in its window is restored with its window.
+ *
+ * @param {TabInfo[]} tabs
+ * @returns {Promise<string[]>}
+ */
+export async function closeTabsForUndo(tabs) {
+  const before = new Set((await recentlyClosed()).map(sessionId));
+  const results = await Promise.allSettled(
+    tabs.map((tab) => browser.tabs.remove(tab.id)),
+  );
+  const closed = tabs.filter((_, i) => results[i].status === "fulfilled");
+  /** @type {string[]} */
+  let sessionIds = [];
+  // Closed tabs are listed only once the session store catches up.
+  for (
+    const deadline = Date.now() + SESSIONS_TIMEOUT;
+    sessionIds.length < closed.length && Date.now() < deadline;
+    await new Promise((resolve) => setTimeout(resolve, SESSIONS_POLL))
+  ) {
+    const sessions = (await recentlyClosed()).filter(
+      (session) => !before.has(sessionId(session)),
+    );
+    sessionIds = matchSessions(closed, sessions);
+  }
+  return sessionIds;
+}
+
+/**
+ * @param {TabInfo[]} tabs
+ * @param {browser.sessions.Session[]} sessions Newly closed, newest first.
+ */
+function matchSessions(tabs, sessions) {
+  /** @type {Set<string>} */
+  const ids = new Set();
+  for (const tab of tabs) {
+    const matches = sessions.filter(
+      (session) =>
+        !ids.has(sessionId(session)) &&
+        (session.tab
+          ? session.tab.url === tab.url
+          : session.window?.tabs?.some((other) => other.url === tab.url)),
+    );
+    const match = matches[0];
+    if (match) {
+      ids.add(sessionId(match));
+    }
+  }
+  // Oldest first, so restoring puts tabs back in order.
+  return sessions
+    .map(sessionId)
+    .filter((id) => ids.has(id))
+    .reverse();
+}
+
+/** @param {browser.sessions.Session} session */
+function sessionId(session) {
+  return session.tab?.sessionId ?? session.window?.sessionId ?? "";
+}
+
+/**
+ * Restores in the given order, returning how many were restored; sessions
+ * expire as more tabs close.
+ *
+ * @param {string[]} sessionIds
+ */
+export async function restoreTabs(sessionIds) {
+  let restored = 0;
+  for (const id of sessionIds) {
+    try {
+      await browser.sessions.restore(id);
+      restored++;
+    } catch {
+      // Expired, or already restored from the browser's history.
+    }
+  }
+  return restored;
+}
+
 /** @param {() => void} listener Called on any change to tabs, windows, or tab groups. */
 export function onTabDataChanged(listener) {
   browser.tabs.onUpdated.addListener(listener, {
