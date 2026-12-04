@@ -210,6 +210,21 @@ async function waitForCards(driver, count) {
       )) === count,
     10_000,
   );
+  // Reloads (e.g. on `focus`) re-render the cards shortly after, which makes
+  // elements found meanwhile stale.
+  await driver.executeAsyncScript(`
+    const done = arguments[arguments.length - 1];
+    let timer = setTimeout(finish, 500);
+    const observer = new MutationObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(finish, 500);
+    });
+    observer.observe(document.getElementById("cards"), { childList: true, subtree: true });
+    function finish() {
+      observer.disconnect();
+      done();
+    }
+  `);
 }
 
 /**
