@@ -120,6 +120,42 @@ test("planMerge", async (t) => {
         { type: "group", tabIds: [22, 23], title: "Window 2", color: "blue" },
       ],
     },
+    {
+      name: "only: other tabs and windows without any stay",
+      windows: [win(1, [10]), win(2, [20, 21, 22]), win(3, [30])],
+      options: { targetWindowId: 1, only: new Set([20, 22]) },
+      expected: [{ type: "moveTabs", tabIds: [20, 22], index: -1 }],
+    },
+    {
+      name: "only: whole groups move, tabs of partial groups on their own",
+      windows: [
+        win(1, [10]),
+        win(2, [
+          [20, { groupId: 5 }],
+          [21, { groupId: 5 }],
+          [22, { groupId: 6 }],
+          [23, { groupId: 6 }],
+        ]),
+      ],
+      options: { targetWindowId: 1, only: new Set([20, 21, 22]) },
+      expected: [
+        { type: "moveGroup", groupId: 5 },
+        { type: "moveTabs", tabIds: [22], index: -1 },
+      ],
+    },
+    {
+      name: "only, as groups: the target's other tabs stay ungrouped",
+      windows: [win(1, [10, 11, [12, { groupId: 4 }]]), win(2, [20, 21])],
+      options: {
+        targetWindowId: 1,
+        asGroups: true,
+        only: new Set([11, 12, 21]),
+      },
+      expected: [
+        { type: "group", tabIds: [11], title: "Window 1", color: "blue" },
+        { type: "group", tabIds: [21], title: "Window 2", color: "purple" },
+      ],
+    },
   ];
   for (const { name, windows, options, expected } of cases) {
     await t.test(name, () => {
@@ -135,19 +171,34 @@ test("planMerge counts merged windows, tabs, and groups", async (t) => {
     win(2, [[20, { groupId: 5 }], 21]),
     win(3, [[30, pinned]]),
   ];
-  for (const { asGroups, groupCount } of [
-    { asGroups: false, groupCount: 1 },
-    { asGroups: true, groupCount: 2 },
-  ]) {
-    await t.test(`asGroups: ${asGroups}`, () => {
-      const plan = planMerge(windows, { targetWindowId: 1, asGroups });
+  const cases = [
+    {
+      name: "all tabs",
+      asGroups: false,
+      expected: { windowCount: 2, tabCount: 3, groupCount: 1 },
+    },
+    {
+      name: "all tabs, as groups",
+      asGroups: true,
+      expected: { windowCount: 2, tabCount: 3, groupCount: 2 },
+    },
+    {
+      name: "only some tabs",
+      asGroups: true,
+      only: new Set([21]),
+      expected: { windowCount: 1, tabCount: 1, groupCount: 1 },
+    },
+  ];
+  for (const { name, asGroups, only, expected } of cases) {
+    await t.test(name, () => {
+      const plan = planMerge(windows, { targetWindowId: 1, asGroups, only });
       assert.deepEqual(
         {
           windowCount: plan.windowCount,
           tabCount: plan.tabCount,
           groupCount: plan.groupCount,
         },
-        { windowCount: 2, tabCount: 3, groupCount },
+        expected,
       );
     });
   }
