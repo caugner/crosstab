@@ -12,6 +12,9 @@ interface TabInfo {
   pinned: boolean;
   lastAccessed: number;
   incognito: boolean;
+  /** Whether the tab played sound in the last few seconds; false while muted. */
+  audible: boolean;
+  muted: boolean;
   createdAt?: number;
 }
 

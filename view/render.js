@@ -4,7 +4,7 @@ import {
   visibleSections,
   visibleTabs,
 } from "./lib/layout.js";
-import { closableTabs } from "./lib/filter.js";
+import { closableTabs, isAudioTab } from "./lib/filter.js";
 import { GROUP_COLORS, groupName, windowLabel } from "./lib/grouping.js";
 import { displayPath, displayUrl, domainOf, duplicateKey } from "./lib/url.js";
 
@@ -29,6 +29,7 @@ export const PINNED_MODES = ["keep", "allow"];
  * @property {(tab: TabInfo) => void} onOpen
  * @property {(tabs: TabInfo[]) => void} onClose
  * @property {(tab: TabInfo) => void} onCloseCopies
+ * @property {(tab: TabInfo) => void} onToggleMute
  * @property {(bucketId: string) => void} onToggle
  * @property {((bucket: Bucket) => number | undefined) | null} mergeSource The window a card can be merged from, if any.
  * @property {HTMLElement} mergeMenu The menu each card's merge button toggles.
@@ -98,7 +99,7 @@ function visuallyHidden(text) {
 }
 
 /** @param {TabInfo} tab */
-function favicon(tab) {
+export function favicon(tab) {
   // Not lazy, which would leave cached icons blank for a frame on every render.
   const icon = el("img", {
     src: tab.favIconUrl || FALLBACK_ICON,
@@ -156,6 +157,7 @@ function tabRow(
     onOpen,
     onClose,
     onCloseCopies,
+    onToggleMute,
   },
   bucket,
 ) {
@@ -174,6 +176,8 @@ function tabRow(
     ...(tab.pinned ? ["Pinned"] : []),
     ...(group ? [`Tab group: ${groupName(group)}`] : []),
     ...(tab.discarded && markUnloaded ? ["Unloaded"] : []),
+    ...(tab.audible ? ["Playing audio"] : []),
+    ...(tab.muted ? ["Muted"] : []),
   ];
   const open = el(
     "button",
@@ -204,6 +208,9 @@ function tabRow(
     li.classList.add("grouped");
     li.style.setProperty("--group-color", GROUP_COLORS[group.color] ?? "");
   }
+  if (isAudioTab(tab)) {
+    li.append(focusable(muteButton(tab, onToggleMute), `mute:${tab.id}`));
+  }
   const closable = closePinned || !tab.pinned;
   const key = duplicateKey(tab.url);
   const copies = urlCounts.get(key) ?? 0;
@@ -213,6 +220,26 @@ function tabRow(
   }
   li.append(closable ? closeButton(tab, onClose) : pinMarker());
   return li;
+}
+
+/**
+ * @param {TabInfo} tab
+ * @param {(tab: TabInfo) => void} onToggleMute
+ */
+export function muteButton(tab, onToggleMute) {
+  const action = tab.muted ? "Unmute" : "Mute";
+  const button = el(
+    "button",
+    {
+      type: "button",
+      className: tab.muted ? "mute muted" : "mute",
+      title: `${action} tab`,
+      ariaLabel: `${action} ${tab.title}`,
+    },
+    el("span", { className: "speaker", ariaHidden: "true" }),
+  );
+  button.addEventListener("click", () => onToggleMute(tab));
+  return button;
 }
 
 function pinIcon() {

@@ -79,7 +79,8 @@ h1 img {
   cursor: default;
 }
 
-#count .dup {
+#count .dup,
+#count .audio {
   display: inline-flex;
   margin-inline: 0.5rem 0;
   white-space: nowrap;
@@ -88,6 +89,153 @@ h1 img {
 /* The pills' `display` would otherwise override `hidden`. */
 #count [hidden] {
   display: none;
+}
+
+.audio {
+  gap: 0.3rem;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: 0.75rem;
+}
+
+.audio::before {
+  width: 1em;
+  height: 1em;
+  background: currentColor;
+  content: "";
+  /* Lucide "volume-2" (ISC), see THIRD_PARTY_NOTICES. */
+  mask-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>');
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
+.audio.muted::before {
+  /* Lucide "volume-x" (ISC), see THIRD_PARTY_NOTICES. */
+  mask-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>');
+}
+
+.audio:hover,
+.audio[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.audio:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* Like Firefox's own panels, e.g. the account one. */
+.audio-menu {
+  --panel-tint: color-mix(in srgb, var(--accent) 14%, var(--card));
+  --panel-hover: color-mix(in srgb, var(--accent) 22%, var(--card));
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 0.5rem;
+  border-radius: 1.5rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+}
+
+.audio-menu .menu-title {
+  padding: 0.5rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+#audio-menu-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.audio-item {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+  border-radius: 1rem;
+  background: var(--panel-tint);
+}
+
+.menu .audio-open {
+  display: flex;
+  flex: 1;
+  gap: 0.75rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+}
+
+.menu .audio-open:hover {
+  background: var(--panel-hover);
+}
+
+.audio-open img {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.audio-open .label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.audio-open .title {
+  font-weight: 600;
+}
+
+.audio-open :is(.title, .url) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audio-open .url {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.audio-menu .mute:hover {
+  background: var(--panel-hover);
+}
+
+.audio-menu-actions {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.menu .audio-menu-actions button {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.75rem;
+}
+
+.menu .audio-menu-actions button:hover {
+  background: var(--panel-tint);
+}
+
+.audio-menu-actions .speaker,
+.magnifier {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+}
+
+.magnifier {
+  background: currentColor;
+  mask-image: var(--magnifier);
+  mask-size: contain;
+  mask-repeat: no-repeat;
 }
 
 .controls {
@@ -596,6 +744,41 @@ button.close .pin + .x,
   mask-repeat: no-repeat;
 }
 
+.menu button.mute,
+.mute {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.875rem;
+  padding: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--accent);
+}
+
+.mute.muted {
+  color: var(--muted);
+}
+
+.mute:hover {
+  background: var(--hover);
+}
+
+.speaker {
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  /* Lucide "volume-2" (ISC), see THIRD_PARTY_NOTICES. */
+  mask-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>');
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
+.muted .speaker {
+  /* Lucide "volume-x" (ISC), see THIRD_PARTY_NOTICES. */
+  mask-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>');
+}
+
 .pin {
   width: 0.75em;
   height: 0.75em;
@@ -608,6 +791,9 @@ button.close .pin + .x,
 
 @media (forced-colors: active) {
   .pin,
+  .speaker,
+  .magnifier,
+  .audio::before,
   .x,
   .merge-icon {
     background: CanvasText;

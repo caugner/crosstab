@@ -44,6 +44,8 @@ async function toTabInfo(tab) {
     pinned: tab.pinned,
     lastAccessed: tab.lastAccessed ?? 0,
     incognito: tab.incognito,
+    audible: tab.audible ?? false,
+    muted: tab.mutedInfo?.muted ?? false,
     createdAt: await createdAt(id),
   };
 }
@@ -308,6 +310,17 @@ export async function focusTab(tab) {
   await browser.windows.update(tab.windowId, { focused: true });
 }
 
+/**
+ * @param {TabInfo[]} tabs
+ * @param {boolean} muted
+ */
+export async function setMuted(tabs, muted) {
+  // Per tab, so one closed meanwhile doesn't affect the others.
+  await Promise.allSettled(
+    tabs.map((tab) => browser.tabs.update(tab.id, { muted })),
+  );
+}
+
 /** @param {TabInfo[]} tabs */
 export async function closeTabs(tabs) {
   // Per tab, so one already-closed tab doesn't keep the others open.
@@ -416,9 +429,11 @@ export async function restoreTabs(sessionIds) {
 export function onTabDataChanged(listener) {
   browser.tabs.onUpdated.addListener(listener, {
     properties: [
+      "audible",
       "discarded",
       "favIconUrl",
       "groupId",
+      "mutedInfo",
       "pinned",
       "title",
       "url",
