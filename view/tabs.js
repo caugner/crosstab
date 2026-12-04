@@ -81,20 +81,9 @@ export async function loadTabData() {
     allTabs.filter((tab) => !hidden(tab)).map(toTabInfo),
   );
 
-  const layout = windows.map(toLayoutWindow);
-  const plan = planMerge(layout, {
-    targetWindowId: currentWindow.id ?? -1,
-    asGroups: true,
-  });
-
   return {
     tabs,
-    mergeable: {
-      windows: plan.windowCount,
-      tabs: plan.tabCount,
-      groups: plan.groupCount,
-    },
-    layout,
+    layout: windows.map(toLayoutWindow),
     urlCounts: countUrls(tabs),
     windowOrder: new Map(windows.map((win, i) => [win.id ?? -1, i])),
     currentWindowId: currentWindow.id ?? -1,
@@ -132,8 +121,9 @@ function toLayoutWindow({
  * Plans merging all windows into the one showing this view.
  *
  * @param {boolean} asGroups Put each window's ungrouped tabs in a tab group.
+ * @param {Set<number>} [only] Merge only these tabs.
  */
-export async function prepareMerge(asGroups) {
+export async function prepareMerge(asGroups, only) {
   const [windows, currentWindow, viewTab, groups] = await Promise.all([
     browser.windows.getAll({ populate: true, windowTypes: ["normal"] }),
     browser.windows.getCurrent(),
@@ -145,7 +135,12 @@ export async function prepareMerge(asGroups) {
   return {
     targetWindowId,
     snapshot: snapshotLayout(layout, groups, targetWindowId),
-    ...planMerge(layout, { targetWindowId, viewTabId: viewTab?.id, asGroups }),
+    ...planMerge(layout, {
+      targetWindowId,
+      viewTabId: viewTab?.id,
+      asGroups,
+      only,
+    }),
   };
 }
 

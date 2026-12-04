@@ -290,3 +290,27 @@ test("searching hides window merging", async () => {
     );
   });
 });
+
+test("searching scopes Reorganise to matching tabs", async () => {
+  const before = await readState(driver);
+  const [own, reading] = before.windows;
+  await whileSearching(async () => {
+    await driver.findElement(By.id("reorganise")).click();
+    await driver.findElement(By.id("merge")).click();
+    assert.equal(
+      await answerConfirm(driver, true),
+      "Move 1 matching tab from 1 window into this window?",
+    );
+    const b2 = reading.tabs[1];
+    const merged = await driver.wait(async () => {
+      const state = await readState(driver);
+      return state.windows[0].tabs.includes(b2) && state;
+    }, 10_000);
+    assert.deepEqual(merged.windows[0].tabs, [...own.tabs, b2]);
+    assert.deepEqual(
+      merged.windows[1].tabs,
+      reading.tabs.filter((id) => id !== b2),
+      "the other tabs stay",
+    );
+  });
+});

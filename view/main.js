@@ -19,7 +19,7 @@ import {
 } from "./lib/grouping.js";
 import { duplicateKey } from "./lib/url.js";
 import { assignColumns, columnCount, rankTabs } from "./lib/layout.js";
-import { canMergeWindows, planMirror } from "./lib/merge.js";
+import { canMergeWindows, planMerge, planMirror } from "./lib/merge.js";
 import { preserveFocus } from "./focus.js";
 import { readChoice, readFlag } from "./lib/settings.js";
 import {
@@ -75,10 +75,11 @@ const state = {
   layout: null,
   /** @type {MirrorPart[]} The shown buckets, for "Mirror grouping". */
   mirrorParts: [],
+  /** @type {Set<number> | null} The tabs matching the search, if any. */
+  matching: null,
   /** @type {TabData} */
   data: {
     tabs: [],
-    mergeable: { windows: 0, tabs: 0, groups: 0 },
     layout: [],
     windowOrder: new Map(),
     currentWindowId: -1,
@@ -217,10 +218,15 @@ function updateMergeButtons() {
   $mirror.hidden = byWindow || unmirrorable;
   let disabled;
   if (byWindow) {
-    const { windows, tabs, groups } = state.data.mergeable;
-    disabled = windows === 0;
-    $merge.textContent = `Move ${plural(tabs, "tab")} from ${plural(windows, "window")} into this window`;
-    $mergeGroups.textContent = `Move ${plural(windows, "window")} (${plural(tabs, "tab")}) into this window as ${plural(groups, "group")}`;
+    // Window and tab counts are the same either way.
+    const plan = planMerge(state.data.layout, {
+      targetWindowId: state.data.currentWindowId,
+      asGroups: true,
+      only: state.matching ?? undefined,
+    });
+    disabled = plan.windowCount === 0;
+    $merge.textContent = mergeSummary(plan, false);
+    $mergeGroups.textContent = mergeSummary(plan, true);
   } else if (unmirrorable) {
     disabled = true;
   } else {
@@ -238,6 +244,21 @@ function updateMergeButtons() {
   const undoCount = savedCleanUpUndo().length;
   $undoCleanUp.hidden = !undoCount;
   $undoCleanUp.textContent = `Undo closing ${plural(undoCount, "duplicate")}`;
+}
+
+/**
+ * @param {Omit<MergePlan, "steps">} plan
+ * @param {boolean} asGroups
+ */
+function mergeSummary({ windowCount, tabCount, groupCount }, asGroups) {
+  const windows = plural(windowCount, "window");
+  const groups = asGroups ? ` as ${plural(groupCount, "group")}` : "";
+  if (state.matching) {
+    return `Move ${plural(tabCount, "matching tab")} from ${windows} into this window${groups}`;
+  }
+  return asGroups
+    ? `Move ${windows} (${plural(tabCount, "tab")}) into this window${groups}`
+    : `Move ${plural(tabCount, "tab")} from ${windows} into this window`;
 }
 
 /** @param {Omit<MirrorPlan, "steps">} plan */
@@ -312,9 +333,8 @@ function plural(count, noun) {
 
 /** @param {boolean} asGroups */
 async function mergeWindows(asGroups) {
-  const plan = await prepareMerge(asGroups);
-  const question = `Move ${plural(plan.windowCount, "window")} (${plural(plan.tabCount, "tab")}) into this window${asGroups ? ` as ${plural(plan.groupCount, "group")}` : ""}?`;
-  if (!plan.windowCount || !confirm(question)) {
+  const plan = await prepareMerge(asGroups, state.matching ?? undefined);
+  if (!plan.windowCount || !confirm(`${mergeSummary(plan, asGroups)}?`)) {
     return;
   }
   // Saved first, so a merge that fails halfway can still be undone.
@@ -724,6 +744,7 @@ function render({ fresh = false } = {}) {
     data,
   );
   state.mirrorParts = toMirrorParts(buckets);
+  state.matching = state.query ? new Set(tabs.map((tab) => tab.id)) : null;
   updateMergeButtons();
   const duplicates = countDuplicates(tabs, data.urlCounts);
   const windows = new Set(tabs.map((tab) => tab.windowId)).size;
