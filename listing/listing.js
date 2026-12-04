@@ -5,9 +5,9 @@ export const ICON = "listing/icon-128.png";
 /**
  * View settings per screenshot, in listing order. `drag` shows one window's
  * card (by "Window N") being dragged onto another's, and `customize` opens
- * the Customize panel.
+ * the Customize panel, and `cleanUp` opens the duplicates dialog.
  *
- * @type {{file: string, caption: string, settings: Record<string, string>, drag?: {from: number, to: number}, customize?: true}[]}
+ * @type {{file: string, caption: string, settings: Record<string, string>, drag?: {from: number, to: number}, customize?: true, cleanUp?: true}[]}
  */
 export const SCREENSHOTS = [
   {
@@ -40,7 +40,7 @@ export const SCREENSHOTS = [
     file: "listing/screenshots/5-loaded.png",
     caption:
       "Grouped by whether Firefox has loaded the tabs, with Customize open.",
-    settings: { groupBy: "loaded", sortBy: "recent", label: "title" },
+    settings: { groupBy: "loaded", sortBy: "order", label: "title" },
     customize: true,
   },
   {
@@ -48,6 +48,12 @@ export const SCREENSHOTS = [
     caption: "Drag a window onto another to merge them.",
     settings: { groupBy: "window", sortBy: "order", label: "title" },
     drag: { from: 2, to: 3 },
+  },
+  {
+    file: "listing/screenshots/7-duplicates.png",
+    caption: "Close duplicate tabs, keeping the suggested copy.",
+    settings: { groupBy: "window", sortBy: "order", label: "both" },
+    cleanUp: true,
   },
 ];
 

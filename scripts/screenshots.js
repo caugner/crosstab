@@ -63,7 +63,7 @@ try {
   // The view caches creation times, so reload after faking them.
   await driver.navigate().refresh();
 
-  for (const { file, settings, drag, customize } of SCREENSHOTS) {
+  for (const { file, settings, drag, customize, cleanUp } of SCREENSHOTS) {
     await driver.executeScript(applySettings, settings);
     await driver.sleep(500);
     if (drag) {
@@ -71,6 +71,12 @@ try {
     }
     if (customize) {
       await toggleCustomize(driver);
+    }
+    if (cleanUp) {
+      await driver.executeScript(
+        "document.getElementById('duplicates').click()",
+      );
+      await driver.sleep(500);
     }
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, await driver.takeScreenshot(), "base64");
@@ -80,6 +86,11 @@ try {
     }
     if (customize) {
       await toggleCustomize(driver);
+    }
+    if (cleanUp) {
+      await driver.executeScript(
+        "document.getElementById('clean-up-dialog').close()",
+      );
     }
   }
 } finally {
@@ -160,8 +171,24 @@ async function setupDemo(windows, day, done) {
   const unloaded = windows.flatMap((win, i) =>
     win.tabs.flatMap((tab, j) => (tab.unloaded ? [created[i].tabIds[j]] : [])),
   );
+  // Access the tabs in tab strip order, so sorting by recency is stable and
+  // keeps each tab group together.
+  const [self] = await browser.tabs.query({
+    active: true,
+    windowId: current.id,
+  });
+  // Focusing a window also accesses its active tab, so visit one at a time.
+  for (const { windowId } of created.toReversed()) {
+    await browser.windows.update(windowId, { focused: true });
+    for (const { id } of await browser.tabs.query({ windowId })) {
+      if (id !== undefined && id !== self.id && !unloaded.includes(id)) {
+        await browser.tabs.update(id, { active: true });
+        await sleep(50);
+      }
+    }
+  }
+  await browser.tabs.update(self.id ?? -1, { active: true });
   await browser.tabs.discard(unloaded);
-  await browser.windows.update(current.id ?? -1, { focused: true });
   done();
 }
 
