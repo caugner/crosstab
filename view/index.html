@@ -18,6 +18,14 @@
           <span id="count"
             ><span id="tab-count"></span
             ><button id="duplicates" class="dup" type="button" hidden></button
+            ><button
+              id="audio"
+              class="audio"
+              type="button"
+              popovertarget="audio-menu"
+              aria-expanded="false"
+              hidden
+            ></button
           ></span>
           <span id="search-status" class="visually-hidden" role="status"></span>
         </div>
@@ -100,6 +108,23 @@
     </header>
     <main id="cards"></main>
     <!-- Outside #cards, which re-rendering replaces. -->
+    <div
+      id="audio-menu"
+      class="menu audio-menu"
+      popover
+      aria-labelledby="audio-menu-title"
+    >
+      <div id="audio-menu-title" class="menu-title">Tabs playing audio</div>
+      <div id="audio-menu-items"></div>
+      <div class="audio-menu-actions">
+        <button id="audio-mute-all" class="muted" type="button">
+          <span class="speaker" aria-hidden="true"></span>Mute all
+        </button>
+        <button id="audio-show-list" type="button">
+          <span class="magnifier" aria-hidden="true"></span>Show in list
+        </button>
+      </div>
+    </div>
     <div
       id="merge-menu"
       class="menu"
