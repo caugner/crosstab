@@ -314,3 +314,60 @@ test("searching scopes Reorganise to matching tabs", async () => {
     );
   });
 });
+
+test("dragging a tab onto another card moves it, undoably", async () => {
+  const before = await readState(driver);
+  const [, , target, source] = before.windows;
+  const [moved, kept] = source.tabs;
+  const dropped = await driver.executeScript(
+    `const [tabId, targetId] = arguments;
+    const dataTransfer = new DataTransfer();
+    const fire = (node, type) => {
+      const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+      node.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const tab = document.querySelector('button.tab[data-tab-id="' + tabId + '"]');
+    const card = document.querySelector('.card[data-window-id="' + targetId + '"]');
+    fire(tab, "dragstart");
+    const result = {
+      types: [...dataTransfer.types],
+      ownCard: fire(tab, "dragover"),
+      otherCard: fire(card.querySelector("li button"), "dragover"),
+      dragging: tab.closest("li").classList.contains("dragging"),
+    };
+    fire(card, "drop");
+    fire(tab, "dragend");
+    return result;`,
+    moved,
+    target.id,
+  );
+  assert.deepEqual(dropped, {
+    types: ["application/x-crosstab-tab"],
+    ownCard: false,
+    otherCard: true,
+    dragging: true,
+  });
+
+  const after = await driver.wait(async () => {
+    const state = await readState(driver);
+    return state.windows[2].tabs.includes(moved) && state;
+  }, 10_000);
+  assert.deepEqual(after.windows[2].tabs, [...target.tabs, moved]);
+  assert.deepEqual(after.windows[3].tabs, [kept]);
+
+  await clickWhenUncovered(driver, By.id("undo-merge"));
+  const undone = await waitForLayout(driver, before);
+  assert.equal(layoutKey(undone), layoutKey(before));
+});
+
+test("tabs stay draggable while searching", async () => {
+  await whileSearching(async () => {
+    assert.equal(
+      await page(
+        `return document.querySelectorAll("button.tab[draggable='true']").length`,
+      ),
+      1,
+    );
+  });
+});

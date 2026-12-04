@@ -195,6 +195,7 @@ function tabRow(
     // Not gated on `markUnloaded`, which only concerns visual styling.
     open.append(visuallyHidden(" (unloaded)"));
   }
+  open.dataset.tabId = String(tab.id);
   open.addEventListener("click", () => onOpen(tab));
 
   const li = el("li", {}, focusable(open, `open:${tab.id}`));
@@ -385,6 +386,9 @@ function card(bucket, options) {
     ...cardBody(bucket, expanded, options),
   );
   if (windowId !== undefined) {
+    for (const $open of section.querySelectorAll("button.tab")) {
+      /** @type {HTMLButtonElement} */ ($open).draggable = true;
+    }
     section.dataset.windowId = String(windowId);
     // Lets the card move and resize smoothly when windows merge.
     section.style.viewTransitionName = `window-${windowId}`;

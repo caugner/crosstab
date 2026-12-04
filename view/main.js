@@ -38,6 +38,7 @@ import {
   onTabDataChanged,
   prepareMerge,
   prepareMirror,
+  prepareTabMove,
   prepareWindowMerge,
   runMerge,
   restoreTabs,
@@ -60,6 +61,7 @@ const UNDO_KEY = "mergeUndo";
 const CLEAN_UP_UNDO_KEY = "cleanUpUndo";
 /** Identifies drags of window cards, as other drags carry no such type. */
 const WINDOW_DRAG_TYPE = "application/x-crosstab-window";
+const TAB_DRAG_TYPE = "application/x-crosstab-tab";
 
 const state = {
   groupBy: readChoice(localStorage, "groupBy", Object.keys(GROUPINGS)),
@@ -137,8 +139,8 @@ const $mergeMenu = byId("merge-menu", HTMLElement);
 const $mergeMenuTitle = byId("merge-menu-title", HTMLElement);
 const $mergeMenuItems = byId("merge-menu-items", HTMLElement);
 
-/** The window whose card is being dragged; cards are not re-rendered meanwhile. */
-let dragSourceId = /** @type {number | null} */ (null);
+/** The window card or tab being dragged; cards are not re-rendered meanwhile. */
+let drag = /** @type {{windowId: number, tabId?: number} | null} */ (null);
 /** Set while merging one window into another, which then renders once, animated. */
 let merging = false;
 let renderPending = false;
@@ -717,8 +719,8 @@ function cardsFocused() {
  * and rows their order, so a target never moves under the pointer or caret.
  */
 function render({ fresh = false } = {}) {
-  // Replacing the dragged card would end the drag without a `dragend`.
-  if (dragSourceId !== null || merging) {
+  // Replacing the dragged card or tab would end the drag without a `dragend`.
+  if (drag !== null || merging) {
     renderPending = true;
     return;
   }
@@ -1089,14 +1091,17 @@ $undoCleanUp.addEventListener("click", () => {
 });
 
 /**
- * The window card under a drag event, if the dragged window can merge into it.
+ * The window card under a drag event, if the dragged window or tab can move
+ * into it.
  *
  * @param {DragEvent} event
  */
 function dropTarget(event) {
   if (
-    dragSourceId === null ||
-    !event.dataTransfer?.types.includes(WINDOW_DRAG_TYPE) ||
+    drag === null ||
+    !event.dataTransfer?.types.includes(
+      drag.tabId === undefined ? WINDOW_DRAG_TYPE : TAB_DRAG_TYPE,
+    ) ||
     !(event.target instanceof Element)
   ) {
     return null;
@@ -1106,9 +1111,25 @@ function dropTarget(event) {
     return null;
   }
   const targetId = Number($card.dataset.windowId);
-  return canMergeWindows(state.data.layout, dragSourceId, targetId)
+  return canMergeWindows(state.data.layout, drag.windowId, targetId)
     ? { $card, targetId }
     : null;
+}
+
+/**
+ * @param {number} tabId
+ * @param {number} targetId
+ */
+async function moveTabInto(tabId, targetId) {
+  const plan = await prepareTabMove(tabId, targetId);
+  if (!plan.steps.length) {
+    // E.g. the tab closed meanwhile.
+    scheduleLoad();
+    return;
+  }
+  sessionStorage.setItem(UNDO_KEY, JSON.stringify(plan.snapshot));
+  updateMergeButtons();
+  await runMerge(plan);
 }
 
 /** @param {Element | null} $card */
@@ -1122,10 +1143,10 @@ function markDropTarget($card) {
 }
 
 function endDrag() {
-  if (dragSourceId === null) {
+  if (drag === null) {
     return;
   }
-  dragSourceId = null;
+  drag = null;
   markDropTarget(null);
   $cards.querySelector(".dragging")?.classList.remove("dragging");
   if (renderPending && !merging) {
@@ -1136,19 +1157,32 @@ function endDrag() {
 
 $cards.addEventListener("dragstart", (event) => {
   // Other drags, e.g. of a favicon, keep their default.
-  const $header =
+  const $handle =
     event.target instanceof Element
-      ? event.target.closest(".card-header[draggable='true']")
+      ? event.target.closest(
+          ".card-header[draggable='true'], button.tab[draggable='true']",
+        )
       : null;
-  const $card = $header?.closest(".card[data-window-id]");
-  if (!($card instanceof HTMLElement) || !event.dataTransfer) {
+  const $card = $handle?.closest(".card[data-window-id]");
+  if (
+    !($handle instanceof HTMLElement) ||
+    !($card instanceof HTMLElement) ||
+    !event.dataTransfer
+  ) {
     return;
   }
   $mergeMenu.hidePopover();
-  dragSourceId = Number($card.dataset.windowId);
-  event.dataTransfer.setData(WINDOW_DRAG_TYPE, String(dragSourceId));
+  const windowId = Number($card.dataset.windowId);
+  if ($handle.dataset.tabId === undefined) {
+    drag = { windowId };
+    event.dataTransfer.setData(WINDOW_DRAG_TYPE, String(windowId));
+    $card.classList.add("dragging");
+  } else {
+    drag = { windowId, tabId: Number($handle.dataset.tabId) };
+    event.dataTransfer.setData(TAB_DRAG_TYPE, String(drag.tabId));
+    $handle.closest("li")?.classList.add("dragging");
+  }
   event.dataTransfer.effectAllowed = "move";
-  $card.classList.add("dragging");
 });
 $cards.addEventListener("dragover", (event) => {
   const target = dropTarget(event);
@@ -1165,13 +1199,16 @@ $cards.addEventListener("dragleave", (event) => {
 });
 $cards.addEventListener("drop", (event) => {
   const target = dropTarget(event);
-  const sourceId = dragSourceId;
-  if (!target || sourceId === null) {
+  const source = drag;
+  if (!target || source === null) {
     return;
   }
   event.preventDefault();
   endDrag();
-  mergeWindowInto(sourceId, target.targetId).catch(reportError);
+  (source.tabId === undefined
+    ? mergeWindowInto(source.windowId, target.targetId)
+    : moveTabInto(source.tabId, target.targetId)
+  ).catch(reportError);
 });
 $cards.addEventListener("dragend", endDrag);
 
