@@ -257,3 +257,36 @@ test("the source card flows into the target despite reloads meanwhile", async ()
     JSON.stringify([...animations]),
   );
 });
+
+/**
+ * Runs the action with a search for tab "b2", the only match.
+ *
+ * @param {() => Promise<void>} action
+ */
+async function whileSearching(action) {
+  await driver.findElement(By.id("search")).sendKeys("b2");
+  try {
+    await driver.wait(
+      async () =>
+        (await page(
+          `return document.querySelectorAll("#cards .card").length`,
+        )) === 1,
+      5000,
+    );
+    await action();
+  } finally {
+    await driver.findElement(By.id("search-clear")).click();
+  }
+}
+
+test("searching hides window merging", async () => {
+  await whileSearching(async () => {
+    assert.deepEqual(
+      await page(`return {
+        mergeButtons: document.querySelectorAll(".merge-into").length,
+        draggableHeaders: document.querySelectorAll(".card-header[draggable='true']").length,
+      }`),
+      { mergeButtons: 0, draggableHeaders: 0 },
+    );
+  });
+});
