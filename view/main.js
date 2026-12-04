@@ -2,10 +2,10 @@ import {
   closableTabs,
   countDuplicates,
   DUPLICATE_KEYWORD,
+  cleanUpStep,
   filterTabs,
-  otherCopies,
   parseQuery,
-  toggleDuplicateKeyword,
+  planCleanup,
 } from "./lib/filter.js";
 import {
   countUrls,
@@ -17,6 +17,7 @@ import {
   SORTERS,
   windowLabel,
 } from "./lib/grouping.js";
+import { duplicateKey } from "./lib/url.js";
 import { assignColumns, columnCount, rankTabs } from "./lib/layout.js";
 import { canMergeWindows, planMirror } from "./lib/merge.js";
 import { preserveFocus } from "./focus.js";
@@ -25,11 +26,13 @@ import {
   el,
   LABEL_MODES,
   PINNED_MODES,
+  renderCleanUpStep,
   renderColumns,
   renderEmpty,
 } from "./render.js";
 import {
   closeTabs,
+  closeTabsForUndo,
   focusTab,
   loadTabData,
   onTabDataChanged,
@@ -37,6 +40,7 @@ import {
   prepareMirror,
   prepareWindowMerge,
   runMerge,
+  restoreTabs,
   showMovedView,
   undoMerge,
 } from "./tabs.js";
@@ -52,6 +56,8 @@ const STATUS_DURATION = 5000;
 const MERGE_DURATION = 500;
 /** `sessionStorage` key of the layout before the last merge. */
 const UNDO_KEY = "mergeUndo";
+/** `sessionStorage` key of the session IDs of tabs the last clean-up closed. */
+const CLEAN_UP_UNDO_KEY = "cleanUpUndo";
 /** Identifies drags of window cards, as other drags carry no such type. */
 const WINDOW_DRAG_TYPE = "application/x-crosstab-window";
 
@@ -97,8 +103,16 @@ function byId(id, type) {
 
 const $cards = byId("cards", HTMLElement);
 const $tabCount = byId("tab-count", HTMLElement);
-const $duplicatesSep = byId("duplicates-sep", HTMLElement);
 const $duplicates = byId("duplicates", HTMLButtonElement);
+const $cleanUpDialog = byId("clean-up-dialog", HTMLDialogElement);
+const $cleanUpProgress = byId("clean-up-progress", HTMLElement);
+const $cleanUpSteps = byId("clean-up-steps", HTMLElement);
+const $cleanUpList = byId("clean-up-list", HTMLElement);
+const $cleanUpConfirm = byId("clean-up-confirm", HTMLButtonElement);
+const $cleanUpSkip = byId("clean-up-skip", HTMLButtonElement);
+const $cleanUpCancel = byId("clean-up-cancel", HTMLButtonElement);
+const $cleanUpShowList = byId("clean-up-show-list", HTMLButtonElement);
+const $undoCleanUp = byId("undo-clean-up", HTMLButtonElement);
 const $searchStatus = byId("search-status", HTMLElement);
 const $search = byId("search", HTMLInputElement);
 const $searchClear = byId("search-clear", HTMLButtonElement);
@@ -221,6 +235,9 @@ function updateMergeButtons() {
     $reorganiseMenu.hidePopover();
   }
   $undoMerge.hidden = sessionStorage.getItem(UNDO_KEY) === null;
+  const undoCount = savedCleanUpUndo().length;
+  $undoCleanUp.hidden = !undoCount;
+  $undoCleanUp.textContent = `Undo closing ${plural(undoCount, "duplicate")}`;
 }
 
 /** @param {Omit<MirrorPlan, "steps">} plan */
@@ -463,15 +480,169 @@ function closePinned() {
 
 /** @param {TabInfo} tab */
 function closeCopies(tab) {
-  const copies = otherCopies(state.data.tabs, tab, closePinned());
-  if (
-    copies.length === 0 ||
-    (copies.length > 1 &&
-      !confirm(`Close ${copies.length} other tabs with this URL?`))
-  ) {
+  openCleanUp([duplicateKey(tab.url)]);
+}
+
+/** The duplicated URLs the clean-up dialog steps through. */
+const cleanUp = {
+  /** @type {string[]} By `duplicateKey()`. */
+  keys: [],
+  index: 0,
+  /** @type {Map<string, number>} The copy the user picked to keep, per URL. */
+  picks: new Map(),
+  /** @type {Set<number>} Closing, but maybe not yet gone from `state.data`. */
+  closing: new Set(),
+  /** Tabs closed since the dialog opened. */
+  closed: 0,
+  /** @type {string | null} */
+  shownKey: null,
+  /** Closes run in turn, so each finds its own recently closed sessions. */
+  queue: Promise.resolve(),
+};
+
+/** The tabs shown on the page, i.e. matching the search. */
+function shownTabs() {
+  return filterTabs(state.data.tabs, state.query, state.data.urlCounts);
+}
+
+/** @param {string[]} keys */
+function openCleanUp(keys) {
+  Object.assign(cleanUp, { keys, index: 0, closed: 0, shownKey: null });
+  cleanUp.picks.clear();
+  cleanUp.closing.clear();
+  if (!currentCleanUpStep()) {
     return;
   }
-  orReload(closeTabs)(copies);
+  $cleanUpDialog.showModal();
+  showCleanUpStep();
+  $cleanUpConfirm.focus();
+}
+
+/**
+ * The step for the current URL, from the current tabs; skips URLs that no
+ * longer have copies to close.
+ */
+function currentCleanUpStep() {
+  while (cleanUp.index < cleanUp.keys.length) {
+    const key = cleanUp.keys[cleanUp.index];
+    const copies = shownTabs().filter(
+      (tab) => duplicateKey(tab.url) === key && !cleanUp.closing.has(tab.id),
+    );
+    const step = cleanUpStep(copies, closePinned(), cleanUp.picks.get(key));
+    if (step) {
+      return { key, copies, step };
+    }
+    cleanUp.index++;
+  }
+  return null;
+}
+
+function showCleanUpStep() {
+  const current = currentCleanUpStep();
+  if (!current) {
+    $cleanUpDialog.close();
+    return;
+  }
+  const { key, copies, step } = current;
+  const { keys, index } = cleanUp;
+  $cleanUpProgress.textContent =
+    keys.length === 1 ? "Duplicate tabs" : `Duplicate tabs ${index + 1}`;
+  $cleanUpSteps.hidden = keys.length === 1;
+  $cleanUpSteps.replaceChildren(
+    ...keys.map((_, i) => {
+      const segment = document.createElement("span");
+      segment.className = i < index ? "done" : i === index ? "current" : "";
+      return segment;
+    }),
+  );
+  const buckets = groupTabs(
+    [step.keep, ...step.kept, ...step.close],
+    {
+      groupBy: state.groupBy,
+      sortBy: state.sortBy,
+      ungroupedBy: state.ungroupedBy,
+    },
+    state.data,
+  );
+  preserveFocus($cleanUpList, () =>
+    $cleanUpList.replaceChildren(
+      ...renderCleanUpStep(buckets, step, {
+        context: state.data,
+        markUnloaded: state.markUnloaded,
+        // Not if only pinned copies, which stay open, would be left to close.
+        canKeep: (tab) => cleanUpStep(copies, closePinned(), tab.id) !== null,
+        onKeep: (tab) => {
+          cleanUp.picks.set(key, tab.id);
+          showCleanUpStep();
+        },
+        onClose: (tab) => {
+          cleanUp.closing.add(tab.id);
+          showCleanUpStep();
+          closeForUndo([tab]);
+        },
+      }),
+    ),
+  );
+  $cleanUpConfirm.textContent = `Close ${plural(step.close.length, "tab")}`;
+  $cleanUpSkip.hidden = index === keys.length - 1;
+  $cleanUpCancel.textContent = cleanUp.closed ? "Done" : "Cancel";
+  highlightCleanUpStep(key !== cleanUp.shownKey);
+  cleanUp.shownKey = key;
+}
+
+function skipCleanUpStep() {
+  cleanUp.index++;
+  showCleanUpStep();
+}
+
+function closeCleanUpStep() {
+  const current = currentCleanUpStep();
+  if (current) {
+    for (const tab of current.step.close) {
+      cleanUp.closing.add(tab.id);
+    }
+    closeForUndo(current.step.close);
+  }
+  skipCleanUpStep();
+}
+
+/**
+ * Closes the tabs, adding them to what "Undo" restores; the first close since
+ * the dialog opened replaces the previous undo.
+ *
+ * @param {TabInfo[]} tabs
+ */
+function closeForUndo(tabs) {
+  const first = cleanUp.closed === 0;
+  cleanUp.closed += tabs.length;
+  cleanUp.queue = cleanUp.queue
+    .then(async () => {
+      const sessionIds = await closeTabsForUndo(tabs);
+      const saved = first ? [] : savedCleanUpUndo();
+      sessionStorage.setItem(
+        CLEAN_UP_UNDO_KEY,
+        JSON.stringify([...saved, ...sessionIds]),
+      );
+      updateMergeButtons();
+    })
+    .catch(reportError);
+}
+
+/** @returns {string[]} Session IDs, in closing order. */
+function savedCleanUpUndo() {
+  return JSON.parse(sessionStorage.getItem(CLEAN_UP_UNDO_KEY) ?? "[]");
+}
+
+async function undoCleanUp() {
+  const sessionIds = savedCleanUpUndo();
+  sessionStorage.removeItem(CLEAN_UP_UNDO_KEY);
+  updateMergeButtons();
+  const restored = await restoreTabs(sessionIds);
+  announce(
+    restored < sessionIds.length
+      ? `Reopened ${restored} of ${plural(sessionIds.length, "tab")}`
+      : `Reopened ${plural(restored, "tab")}`,
+  );
 }
 
 /** @param {string} bucketId */
@@ -485,6 +656,35 @@ function toggleExpanded(bucketId) {
 /** @param {Node[]} nodes */
 function showCards(nodes) {
   preserveFocus($cards, () => $cards.replaceChildren(...nodes));
+  if ($cleanUpDialog.open) {
+    // Tabs may have changed; also re-highlights the rows.
+    showCleanUpStep();
+  }
+}
+
+/**
+ * Marks the rows of the tabs the clean-up dialog shows.
+ *
+ * @param {boolean} [scroll] Whether to scroll the first into view.
+ */
+function highlightCleanUpStep(scroll = false) {
+  for (const row of $cards.querySelectorAll(".clean-up-highlight")) {
+    row.classList.remove("clean-up-highlight");
+  }
+  const current = $cleanUpDialog.open ? currentCleanUpStep() : null;
+  const step = current?.step;
+  const rows = (step ? [step.keep, ...step.kept, ...step.close] : []).flatMap(
+    (tab) =>
+      $cards
+        .querySelector(`[data-focus-key="open:${tab.id}"]`)
+        ?.closest("li") ?? [],
+  );
+  for (const row of rows) {
+    row.classList.add("clean-up-highlight");
+  }
+  if (scroll) {
+    rows[0]?.scrollIntoView({ block: "nearest" });
+  }
 }
 
 /** Whether keyboard focus is in the cards; clicks focus buttons on some OSes. */
@@ -533,14 +733,13 @@ function render({ fresh = false } = {}) {
   $tabCount.textContent =
     `${plural(tabs.length, "tab")} on ${plural(windows, "window")}` +
     (groups ? `, ${plural(groups, "group")}` : "");
-  $duplicatesSep.hidden = !duplicates;
   $duplicates.hidden = !duplicates;
   $duplicates.textContent = plural(duplicates, "duplicate");
-  const { duplicatesOnly } = parseQuery(state.query);
-  $duplicates.setAttribute("aria-pressed", String(duplicatesOnly));
-  $duplicates.title = duplicatesOnly
-    ? "Show all tabs"
-    : "Show only duplicate tabs";
+  const closable = planCleanup(tabs, data.urlCounts, closePinned()).size > 0;
+  $duplicates.ariaDisabled = String(!closable);
+  $duplicates.title = closable
+    ? "Close duplicate tabs"
+    : "Pinned tabs are kept open, see Customize";
 
   if (!buckets.length) {
     state.layout = null;
@@ -623,12 +822,16 @@ let statusTimer = 0;
 function announceResults() {
   clearTimeout(statusTimer);
   $searchStatus.textContent = "";
+  statusTimer = setTimeout(() => announce($tabCount.textContent), STATUS_DELAY);
+}
+
+/** @param {string} text Announced, then cleared. */
+function announce(text) {
+  clearTimeout(statusTimer);
+  $searchStatus.textContent = text;
   statusTimer = setTimeout(() => {
-    $searchStatus.textContent = $tabCount.textContent;
-    statusTimer = setTimeout(() => {
-      $searchStatus.textContent = "";
-    }, STATUS_DURATION);
-  }, STATUS_DELAY);
+    $searchStatus.textContent = "";
+  }, STATUS_DURATION);
 }
 $search.addEventListener("input", searchChanged);
 $searchClear.addEventListener("click", () => {
@@ -636,7 +839,11 @@ $searchClear.addEventListener("click", () => {
   $search.focus();
 });
 $duplicates.addEventListener("click", () => {
-  setSearch(toggleDuplicateKeyword($search.value));
+  if ($duplicates.ariaDisabled !== "true") {
+    openCleanUp([
+      ...planCleanup(shownTabs(), state.data.urlCounts, closePinned()).keys(),
+    ]);
+  }
 });
 for (const [$select, key] of /** @type {const} */ ([
   [$groupBy, "groupBy"],
@@ -817,6 +1024,45 @@ $mirror.addEventListener("click", () => {
 });
 $undoMerge.addEventListener("click", () => {
   undoLastMerge().catch(reportError);
+});
+$cleanUpConfirm.addEventListener("click", closeCleanUpStep);
+$cleanUpSkip.addEventListener("click", skipCleanUpStep);
+$cleanUpCancel.addEventListener("click", () => $cleanUpDialog.close());
+$cleanUpShowList.addEventListener("click", () => {
+  $cleanUpDialog.close();
+  const { text, duplicatesOnly } = parseQuery($search.value);
+  if (!duplicatesOnly) {
+    setSearch(`${DUPLICATE_KEYWORD} ${text}`.trim());
+  }
+});
+$cleanUpDialog.addEventListener("close", () => {
+  highlightCleanUpStep();
+  const { closed } = cleanUp;
+  if (closed) {
+    cleanUp.queue.then(() =>
+      announce(`Closed ${plural(closed, "duplicate tab")}`),
+    );
+  }
+});
+$cleanUpList.addEventListener("keydown", (event) => {
+  const radios = /** @type {HTMLElement[]} */ ([
+    ...$cleanUpList.querySelectorAll(
+      '[role="radio"]:not([aria-disabled="true"])',
+    ),
+  ]);
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
+    event.key
+  ];
+  const index = radios.findIndex((radio) => radio === document.activeElement);
+  if (step && index !== -1) {
+    event.preventDefault();
+    const next = radios[(index + step + radios.length) % radios.length];
+    next.focus();
+    next.click();
+  }
+});
+$undoCleanUp.addEventListener("click", () => {
+  undoCleanUp().catch(reportError);
 });
 
 /**

@@ -5,8 +5,8 @@ import {
   closableTabs,
   countDuplicates,
   filterTabs,
-  otherCopies,
-  toggleDuplicateKeyword,
+  cleanUpStep,
+  planCleanup,
 } from "../view/lib/filter.js";
 import { countUrls } from "../view/lib/grouping.js";
 import { makeTab } from "./helpers.js";
@@ -52,24 +52,6 @@ test("filterTabs", async (t) => {
   }
 });
 
-test("toggleDuplicateKeyword", async (t) => {
-  const cases = [
-    { name: "empty", query: "", expected: "is:duplicate" },
-    { name: "adds before text", query: "mdn", expected: "is:duplicate mdn" },
-    { name: "removes", query: "is:duplicate", expected: "" },
-    {
-      name: "removes, keeping text",
-      query: "mdn IS:duplicate",
-      expected: "mdn",
-    },
-  ];
-  for (const { name, query, expected } of cases) {
-    await t.test(name, () => {
-      assert.equal(toggleDuplicateKeyword(query), expected);
-    });
-  }
-});
-
 test("countDuplicates counts tabs sharing a URL up to the fragment", () => {
   const tabs = [
     makeTab({ url: "https://a.test/#x" }),
@@ -94,38 +76,6 @@ test("countUrls ignores internal about: pages", () => {
   assert.equal(countDuplicates(tabs, urlCounts), 0);
 });
 
-test("otherCopies", async (t) => {
-  const a = makeTab({ url: "https://a.test/#x" });
-  const b = makeTab({ url: "https://a.test/#y" });
-  const c = makeTab({ url: "https://a.test/" });
-  const query = makeTab({ url: "https://a.test/?q" });
-  const lone = makeTab({ url: "https://b.test/" });
-  const pinned = makeTab({ url: "https://a.test/", pinned: true });
-  const tabs = [a, b, c, query, lone, pinned];
-  const cases = [
-    { name: "ignores fragments", tab: a, expected: [b, c] },
-    { name: "excludes the tab itself", tab: c, expected: [a, b] },
-    { name: "query makes a different URL", tab: query, expected: [] },
-    { name: "unique URL", tab: lone, expected: [] },
-    {
-      name: "includes pinned copies if allowed",
-      tab: a,
-      closePinned: true,
-      expected: [b, c, pinned],
-    },
-    {
-      name: "keeps pinned copies of a pinned tab",
-      tab: pinned,
-      expected: [a, b, c],
-    },
-  ];
-  for (const { name, tab, closePinned = false, expected } of cases) {
-    await t.test(name, () => {
-      assert.deepEqual(otherCopies(tabs, tab, closePinned), expected);
-    });
-  }
-});
-
 test("closableTabs", async (t) => {
   const tab = makeTab();
   const pinned = makeTab({ pinned: true });
@@ -138,4 +88,104 @@ test("closableTabs", async (t) => {
       assert.deepEqual(closableTabs([tab, pinned], closePinned), expected);
     });
   }
+});
+
+test("cleanUpStep keeps", async (t) => {
+  const cases = [
+    {
+      name: "a pinned tab over a grouped one",
+      keep: { pinned: true },
+      other: { groupId: 7, active: true },
+    },
+    {
+      name: "a grouped tab over an active one",
+      keep: { groupId: 7, discarded: true },
+      other: { active: true, lastAccessed: 9 },
+    },
+    {
+      name: "the active tab over a loaded one",
+      keep: { active: true, discarded: true },
+      other: { lastAccessed: 9 },
+    },
+    {
+      name: "a loaded tab over a recent one",
+      keep: {},
+      other: { discarded: true, lastAccessed: 9 },
+    },
+    {
+      name: "the most recently used tab",
+      keep: { lastAccessed: 9 },
+      other: { lastAccessed: 1 },
+    },
+    { name: "the lower tab ID on a tie", keep: {}, other: {}, keepFirst: true },
+  ];
+  for (const { name, keep, other, keepFirst = false } of cases) {
+    await t.test(name, () => {
+      // Unless testing the tie-break, the other copy has the lower ID.
+      const first = makeTab(keepFirst ? keep : other);
+      const second = makeTab(keepFirst ? other : keep);
+      const [b, a] = keepFirst ? [first, second] : [second, first];
+      assert.deepEqual(cleanUpStep([a, b], true), {
+        keep: b,
+        kept: [],
+        close: [a],
+      });
+    });
+  }
+});
+
+test("cleanUpStep with pinned copies", async (t) => {
+  const url = "https://example.com/dup";
+  const first = makeTab({ url, pinned: true, lastAccessed: 2 });
+  const second = makeTab({ url, pinned: true, lastAccessed: 1 });
+  const tab = makeTab({ url });
+  const copies = [tab, second, first];
+  const cases = [
+    {
+      name: "keeps pinned copies open",
+      closePinned: false,
+      expected: { keep: first, kept: [second], close: [tab] },
+    },
+    {
+      name: "closes pinned copies if allowed",
+      closePinned: true,
+      expected: { keep: first, kept: [], close: [second, tab] },
+    },
+    {
+      name: "keeps the picked copy and pinned copies open",
+      closePinned: false,
+      keepId: tab.id,
+      expected: { keep: tab, kept: [first, second], close: [] },
+      nothingToClose: true,
+    },
+    {
+      name: "keeps the picked copy",
+      closePinned: true,
+      keepId: tab.id,
+      expected: { keep: tab, kept: [], close: [first, second] },
+    },
+    {
+      name: "has nothing to close if all are pinned and kept open",
+      closePinned: false,
+      copies: [first, second],
+      nothingToClose: true,
+    },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      const step = cleanUpStep(c.copies ?? copies, c.closePinned, c.keepId);
+      assert.deepEqual(step, c.nothingToClose ? null : c.expected);
+    });
+  }
+});
+
+test("planCleanup", () => {
+  const url = "https://example.com/dup";
+  const keep = makeTab({ url, lastAccessed: 2 });
+  const copy = makeTab({ url: `${url}#x`, lastAccessed: 1 });
+  const tabs = [copy, keep, makeTab(), makeTab({ url: "about:newtab" })];
+  assert.deepEqual(
+    planCleanup(tabs, countUrls(tabs), false),
+    new Map([[url, { keep, kept: [], close: [copy] }]]),
+  );
 });

@@ -36,6 +36,14 @@ interface TabData {
   urlCounts: Map<string, number>;
 }
 
+/** A duplicated URL's copy to keep and the copies to close. */
+interface CleanUpStep {
+  keep: TabInfo;
+  /** Other copies that stay open, as pinned tabs are kept open. */
+  kept: TabInfo[];
+  close: TabInfo[];
+}
+
 interface BucketInfo {
   key: string | number;
   label: string;

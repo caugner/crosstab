@@ -206,7 +206,7 @@ async function waitForCards(driver, count) {
   await driver.wait(
     async () =>
       (await driver.executeScript(
-        "return document.querySelectorAll('.card').length",
+        "return document.querySelectorAll('#cards .card').length",
       )) === count,
     10_000,
   );
@@ -342,7 +342,7 @@ export async function recordAnimations(driver, cardCount) {
       throw new Error(`Never got ${cardCount} cards`);
     }
     const cards = await driver.executeScript(
-      `return document.querySelectorAll(".card").length`,
+      `return document.querySelectorAll("#cards .card").length`,
     );
     if (cards === cardCount && !doneAt) {
       doneAt = Date.now();
