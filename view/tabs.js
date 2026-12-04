@@ -48,8 +48,16 @@ async function toTabInfo(tab) {
   };
 }
 
+/** Crosstab views are listed only when there are several, as duplicates. */
+const isHiddenView = (/** @type {browser.tabs.Tab[]} */ tabs) => {
+  const views = tabs.filter((tab) => tab.url?.startsWith(VIEW_URL));
+  return views.length > 1
+    ? () => false
+    : (/** @type {browser.tabs.Tab} */ tab) => views.includes(tab);
+};
+
 /**
- * All tabs in normal windows, except Crosstab views.
+ * All tabs in normal windows, except a lone Crosstab view.
  *
  * @returns {Promise<TabData>}
  */
@@ -68,8 +76,9 @@ export async function loadTabData() {
     }
   }
 
+  const hidden = isHiddenView(allTabs);
   const tabs = await Promise.all(
-    allTabs.filter((tab) => !tab.url?.startsWith(VIEW_URL)).map(toTabInfo),
+    allTabs.filter((tab) => !hidden(tab)).map(toTabInfo),
   );
 
   const layout = windows.map(toLayoutWindow);
@@ -177,12 +186,13 @@ export async function prepareWindowMerge(sourceWindowId, targetWindowId) {
     sourceWindowId,
     targetWindowId,
   });
+  const hidden = isHiddenView(windows.flatMap((win) => win.tabs ?? []));
   const views = (
     windows.find((win) => win.id === sourceWindowId)?.tabs ?? []
-  ).filter((tab) => tab.url?.startsWith(VIEW_URL)).length;
+  ).filter(hidden).length;
   return {
     ...plan,
-    /** Like the card, without Crosstab views. */
+    /** Like the card, without a hidden Crosstab view. */
     shownTabCount: plan.tabCount - views,
     movedViewTabId:
       viewTab?.windowId === sourceWindowId ? viewTab.id : undefined,
