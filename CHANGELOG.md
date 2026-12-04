@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.0](https://github.com/caugner/crosstab/compare/crosstab-v0.8.0...crosstab-v0.9.0) (2026-12-04)
+
+
+### Features
+
+* **view:** add dialog to close duplicate tabs ([#74](https://github.com/caugner/crosstab/issues/74)) ([62e98c6](https://github.com/caugner/crosstab/commit/62e98c6f5546da6a5e4b57e40edcffc6ca691be9))
+* **view:** list Crosstab views when several are open ([#82](https://github.com/caugner/crosstab/issues/82)) ([1972368](https://github.com/caugner/crosstab/commit/1972368c59203b17ee4ecc3ab35842272f4298e1))
+
+
+### Bug Fixes
+
+* **background:** open new view instead of moving pinned one ([#81](https://github.com/caugner/crosstab/issues/81)) ([73bfb77](https://github.com/caugner/crosstab/commit/73bfb7704c0b896b52bfdc66bdf12a7d97de3678))
+* **view:** center close button + round its hover ([#75](https://github.com/caugner/crosstab/issues/75)) ([fae396c](https://github.com/caugner/crosstab/commit/fae396c9bcbdc0511fd50c38a56ae59094d6b53c))
+* **view:** keep merge animation when a reload overlaps it ([#79](https://github.com/caugner/crosstab/issues/79)) ([71f1778](https://github.com/caugner/crosstab/commit/71f1778a720aebbec651451045d83ed2b03492a0))
+
 ## [0.8.0](https://github.com/caugner/crosstab/compare/crosstab-v0.7.0...crosstab-v0.8.0) (2026-12-03)
 
 
