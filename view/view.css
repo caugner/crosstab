@@ -492,7 +492,6 @@ button {
   background: color-mix(in srgb, var(--dup) 12%, transparent);
   color: var(--dup);
   font-size: 0.75rem;
-  font-weight: 600;
 }
 
 .dup::before {
