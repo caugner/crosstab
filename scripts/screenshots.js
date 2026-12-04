@@ -63,7 +63,7 @@ try {
   // The view caches creation times, so reload after faking them.
   await driver.navigate().refresh();
 
-  for (const { file, settings, drag, customize } of SCREENSHOTS) {
+  for (const { file, settings, drag, customize, cleanUp } of SCREENSHOTS) {
     await driver.executeScript(applySettings, settings);
     await driver.sleep(500);
     if (drag) {
@@ -71,6 +71,12 @@ try {
     }
     if (customize) {
       await toggleCustomize(driver);
+    }
+    if (cleanUp) {
+      await driver.executeScript(
+        "document.getElementById('duplicates').click()",
+      );
+      await driver.sleep(500);
     }
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, await driver.takeScreenshot(), "base64");
@@ -80,6 +86,11 @@ try {
     }
     if (customize) {
       await toggleCustomize(driver);
+    }
+    if (cleanUp) {
+      await driver.executeScript(
+        "document.getElementById('clean-up-dialog').close()",
+      );
     }
   }
 } finally {
