@@ -30,7 +30,8 @@ export const PINNED_MODES = ["keep", "allow"];
  * @property {(tabs: TabInfo[]) => void} onClose
  * @property {(tab: TabInfo) => void} onCloseCopies
  * @property {(bucketId: string) => void} onToggle
- * @property {((bucket: Bucket) => number | undefined) | null} mergeSource The window a card can be merged from, if any.
+ * @property {((bucket: Bucket) => number | undefined) | null} cardWindow The window a card shows, if it can take tabs from other windows.
+ * @property {boolean} mergeable Whether cards' windows can be merged into others.
  * @property {HTMLElement} mergeMenu The menu each card's merge button toggles.
  * @property {(windowId: number, event: MouseEvent) => void} onMergeMenu Called before the menu toggles.
  */
@@ -251,7 +252,7 @@ function pinMarker() {
 /**
  * @param {Bucket} bucket
  * @param {RenderOptions} options
- * @param {number} [windowId] The window the card can be merged from.
+ * @param {number} [windowId] The window the card shows.
  */
 function cardHeading(bucket, options, windowId) {
   const { closePinned, onClose } = options;
@@ -278,7 +279,7 @@ function cardHeading(bucket, options, windowId) {
     visuallyHidden(`, ${count} ${count === 1 ? "tab" : "tabs"}`),
   );
   const header = el("header", { className: "card-header" }, heading);
-  if (windowId !== undefined) {
+  if (windowId !== undefined && options.mergeable) {
     header.draggable = true;
     header.title = "Drag onto another window to merge";
     header.append(mergeButton(bucket, windowId, options));
@@ -376,7 +377,7 @@ function cardBody(bucket, expanded, options) {
  */
 function card(bucket, options) {
   const expanded = options.expanded.has(bucket.id);
-  const windowId = options.mergeSource?.(bucket);
+  const windowId = options.cardWindow?.(bucket);
   const section = el(
     "section",
     { className: bucket.current ? "card current" : "card" },
