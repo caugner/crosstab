@@ -944,6 +944,32 @@ input[role="switch"]:focus-visible {
   margin-bottom: 0;
 }
 
+#clean-up-steps {
+  display: flex;
+  flex: 0 1 8rem;
+  gap: 3px;
+  margin-inline: auto 0.5rem;
+}
+
+#clean-up-steps[hidden] {
+  display: none;
+}
+
+#clean-up-steps span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+#clean-up-steps .done {
+  background: color-mix(in srgb, var(--dup) 40%, transparent);
+}
+
+#clean-up-steps .current {
+  background: var(--dup);
+}
+
 .clean-up-hint {
   color: var(--muted);
 }

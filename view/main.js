@@ -106,6 +106,7 @@ const $tabCount = byId("tab-count", HTMLElement);
 const $duplicates = byId("duplicates", HTMLButtonElement);
 const $cleanUpDialog = byId("clean-up-dialog", HTMLDialogElement);
 const $cleanUpProgress = byId("clean-up-progress", HTMLElement);
+const $cleanUpSteps = byId("clean-up-steps", HTMLElement);
 const $cleanUpList = byId("clean-up-list", HTMLElement);
 const $cleanUpConfirm = byId("clean-up-confirm", HTMLButtonElement);
 const $cleanUpSkip = byId("clean-up-skip", HTMLButtonElement);
@@ -531,7 +532,7 @@ function currentCleanUpStep() {
     if (step) {
       return { key, copies, step };
     }
-    cleanUp.keys.splice(cleanUp.index, 1);
+    cleanUp.index++;
   }
   return null;
 }
@@ -545,9 +546,15 @@ function showCleanUpStep() {
   const { key, copies, step } = current;
   const { keys, index } = cleanUp;
   $cleanUpProgress.textContent =
-    keys.length === 1
-      ? "Duplicated URL"
-      : `Duplicated URL ${index + 1} of ${keys.length}`;
+    keys.length === 1 ? "Duplicate tabs" : `Duplicate tabs ${index + 1}`;
+  $cleanUpSteps.hidden = keys.length === 1;
+  $cleanUpSteps.replaceChildren(
+    ...keys.map((_, i) => {
+      const segment = document.createElement("span");
+      segment.className = i < index ? "done" : i === index ? "current" : "";
+      return segment;
+    }),
+  );
   const buckets = groupTabs(
     [step.keep, ...step.kept, ...step.close],
     {
