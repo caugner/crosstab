@@ -5,9 +5,13 @@ const VIEW_URL = browser.runtime.getURL("view/index.html");
 browser.action.onClicked.addListener(async ({ windowId, incognito }) => {
   const tabs = await browser.tabs.query({});
   // Tabs cannot move between private and normal windows.
-  const existing = tabs.find(
+  const views = tabs.filter(
     (tab) => tab.url === VIEW_URL && tab.incognito === incognito,
   );
+  // A pinned view stays in its window (Firefox ignores moving it to the end).
+  const existing =
+    views.find((tab) => tab.windowId === windowId) ??
+    views.find((tab) => !tab.pinned);
   if (existing?.id === undefined) {
     await browser.tabs.create({ url: VIEW_URL, windowId });
     return;
