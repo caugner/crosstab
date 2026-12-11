@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.10.0](https://github.com/caugner/crosstab/compare/crosstab-v0.9.0...crosstab-v0.10.0) (2026-12-11)
+
+
+### Features
+
+* **view:** drag tabs onto other window cards ([#89](https://github.com/caugner/crosstab/issues/89)) ([8a246e6](https://github.com/caugner/crosstab/commit/8a246e6012e4355813541acdc6abeb72996220fe))
+* **view:** hide window merging while searching ([#87](https://github.com/caugner/crosstab/issues/87)) ([c193b60](https://github.com/caugner/crosstab/commit/c193b60cdb3045e2e06dd7800cf1edb13ba3e95f))
+* **view:** scope Reorganise to matching tabs while searching ([#88](https://github.com/caugner/crosstab/issues/88)) ([db92ff4](https://github.com/caugner/crosstab/commit/db92ff4afea3f2a662d76cc0388858421cf91d7b))
+* **view:** show + mute tabs playing audio ([#85](https://github.com/caugner/crosstab/issues/85)) ([32c054b](https://github.com/caugner/crosstab/commit/32c054b662bb810d8d550d66d3660533e236efe8))
+
+
+### Bug Fixes
+
+* **view:** hide duplicates pill when there are none ([#84](https://github.com/caugner/crosstab/issues/84)) ([411e570](https://github.com/caugner/crosstab/commit/411e5707a2f14c1624938614ab63e5f7a9cd6d02))
+* **view:** never close current Crosstab tab as duplicate ([#95](https://github.com/caugner/crosstab/issues/95)) ([3594dfe](https://github.com/caugner/crosstab/commit/3594dfe4cada05e28c997f8849785144aec6d451))
+* **view:** never close current Crosstab tab from list ([#96](https://github.com/caugner/crosstab/issues/96)) ([ea34186](https://github.com/caugner/crosstab/commit/ea34186b1d436fe49cee3d1f542f1678ea173eb8))
+
 ## [0.9.0](https://github.com/caugner/crosstab/compare/crosstab-v0.8.0...crosstab-v0.9.0) (2026-12-04)
 
 
