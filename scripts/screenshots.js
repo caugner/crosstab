@@ -60,10 +60,25 @@ try {
 
   await driver.manage().setTimeouts({ script: 60_000 });
   await driver.executeAsyncScript(setupDemo, DEMO_WINDOWS, DAY);
+  await driver.setContext(firefox.Context.CHROME);
+  await driver.executeScript(
+    startAudio,
+    DEMO_WINDOWS.flatMap((win) =>
+      win.tabs.flatMap((tab) => (tab.audible ? [tab.url] : [])),
+    ),
+  );
+  await driver.setContext(firefox.Context.CONTENT);
   // The view caches creation times, so reload after faking them.
   await driver.navigate().refresh();
 
-  for (const { file, settings, drag, customize, cleanUp } of SCREENSHOTS) {
+  for (const {
+    file,
+    settings,
+    drag,
+    customize,
+    cleanUp,
+    audio,
+  } of SCREENSHOTS) {
     await driver.executeScript(applySettings, settings);
     await driver.sleep(500);
     if (drag) {
@@ -78,6 +93,10 @@ try {
       );
       await driver.sleep(500);
     }
+    if (audio) {
+      await driver.executeScript("document.getElementById('audio').click()");
+      await driver.sleep(500);
+    }
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, await driver.takeScreenshot(), "base64");
     console.log(`Saved ${file}`);
@@ -90,6 +109,11 @@ try {
     if (cleanUp) {
       await driver.executeScript(
         "document.getElementById('clean-up-dialog').close()",
+      );
+    }
+    if (audio) {
+      await driver.executeScript(
+        "document.getElementById('audio-menu').hidePopover()",
       );
     }
   }
@@ -163,8 +187,11 @@ async function setupDemo(windows, day, done) {
       });
     }
     for (const [j, tab] of win.tabs.entries()) {
-      if (tab.pinned) {
-        await browser.tabs.update(tabIds[j], { pinned: true });
+      if (tab.pinned || tab.muted) {
+        await browser.tabs.update(tabIds[j], {
+          pinned: tab.pinned,
+          muted: tab.muted,
+        });
       }
     }
   }
@@ -190,6 +217,25 @@ async function setupDemo(windows, day, done) {
   await browser.tabs.update(self.id ?? -1, { active: true });
   await browser.tabs.discard(unloaded);
   done();
+}
+
+/**
+ * Runs in the browser chrome: marks the tabs with these URLs as playing audio,
+ * as headless Firefox has no audio output.
+ *
+ * @param {string[]} urls
+ */
+function startAudio(urls) {
+  // @ts-expect-error Chrome-only global.
+  // eslint-disable-next-line no-undef
+  for (const win of Services.wm.getEnumerator("navigator:browser")) {
+    for (const tab of win.gBrowser.tabs) {
+      if (urls.includes(tab.linkedBrowser.currentURI.spec)) {
+        tab.toggleAttribute("soundplaying", true);
+        win.gBrowser._tabAttrModified(tab, ["soundplaying"]);
+      }
+    }
+  }
 }
 
 /** Opens or closes the Customize panel, and waits for it to slide. */
