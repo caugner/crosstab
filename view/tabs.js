@@ -1,3 +1,4 @@
+import { hiddenViews } from "./lib/filter.js";
 import { countUrls } from "./lib/grouping.js";
 import {
   planMerge,
@@ -50,23 +51,16 @@ async function toTabInfo(tab) {
   };
 }
 
-/** Crosstab views are listed only when there are several, as duplicates. */
-const isHiddenView = (/** @type {browser.tabs.Tab[]} */ tabs) => {
-  const views = tabs.filter((tab) => tab.url?.startsWith(VIEW_URL));
-  return views.length > 1
-    ? () => false
-    : (/** @type {browser.tabs.Tab} */ tab) => views.includes(tab);
-};
-
 /**
- * All tabs in normal windows, except a lone Crosstab view.
+ * All tabs in normal windows, except hidden Crosstab views (see `hiddenViews`).
  *
  * @returns {Promise<TabData>}
  */
 export async function loadTabData() {
-  const [windows, currentWindow, groups] = await Promise.all([
+  const [windows, currentWindow, viewTab, groups] = await Promise.all([
     browser.windows.getAll({ populate: true, windowTypes: ["normal"] }),
     browser.windows.getCurrent(),
+    browser.tabs.getCurrent(),
     browser.tabGroups.query({}),
   ]);
 
@@ -78,7 +72,7 @@ export async function loadTabData() {
     }
   }
 
-  const hidden = isHiddenView(allTabs);
+  const hidden = hiddenViews(allTabs, VIEW_URL, viewTab?.id);
   const tabs = await Promise.all(
     allTabs.filter((tab) => !hidden(tab)).map(toTabInfo),
   );
@@ -89,6 +83,7 @@ export async function loadTabData() {
     urlCounts: countUrls(tabs),
     windowOrder: new Map(windows.map((win, i) => [win.id ?? -1, i])),
     currentWindowId: currentWindow.id ?? -1,
+    viewTabId: viewTab?.id,
     tabGroups: new Map(groups.map((group) => [group.id, group])),
   };
 }
@@ -183,7 +178,11 @@ export async function prepareWindowMerge(sourceWindowId, targetWindowId) {
     sourceWindowId,
     targetWindowId,
   });
-  const hidden = isHiddenView(windows.flatMap((win) => win.tabs ?? []));
+  const hidden = hiddenViews(
+    windows.flatMap((win) => win.tabs ?? []),
+    VIEW_URL,
+    viewTab?.id,
+  );
   const views = (
     windows.find((win) => win.id === sourceWindowId)?.tabs ?? []
   ).filter(hidden).length;

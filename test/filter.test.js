@@ -7,6 +7,7 @@ import {
   countDuplicates,
   filterTabs,
   cleanUpStep,
+  hiddenViews,
   planCleanup,
 } from "../view/lib/filter.js";
 import { countUrls } from "../view/lib/grouping.js";
@@ -216,6 +217,120 @@ test("cleanUpStep with pinned copies", async (t) => {
   }
 });
 
+test("cleanUpStep keeps this Crosstab view", async (t) => {
+  const url = "https://example.com/view";
+  const view = makeTab({ url, discarded: true });
+  const pinnedView = makeTab({ url, pinned: true, discarded: true });
+  const recent = makeTab({ url, groupId: 7, active: true, lastAccessed: 9 });
+  const pinned = makeTab({ url, pinned: true, lastAccessed: 9 });
+  const cases = [
+    {
+      name: "over a grouped, active, recent copy",
+      copies: [view, recent],
+      closePinned: false,
+      expected: { keep: view, kept: [], close: [recent] },
+    },
+    {
+      name: "over a picked copy",
+      copies: [view, recent],
+      closePinned: false,
+      keepId: recent.id,
+      expected: { keep: view, kept: [], close: [recent] },
+    },
+    {
+      name: "pinned, over an unpinned copy",
+      copies: [pinnedView, recent],
+      closePinned: false,
+      expected: { keep: pinnedView, kept: [], close: [recent] },
+    },
+    {
+      name: "pinned, keeping other pinned copies open",
+      copies: [pinnedView, pinned, recent],
+      closePinned: false,
+      expected: { keep: pinnedView, kept: [pinned], close: [recent] },
+    },
+    {
+      name: "pinned, closing other pinned copies if allowed",
+      copies: [pinnedView, pinned],
+      closePinned: true,
+      expected: { keep: pinnedView, kept: [], close: [pinned] },
+    },
+    {
+      name: "pinned, with only pinned copies kept open",
+      copies: [pinnedView, pinned],
+      closePinned: false,
+      expected: null,
+    },
+  ];
+  for (const { name, copies, closePinned, keepId, expected } of cases) {
+    await t.test(name, () => {
+      const viewTabId = copies[0].id;
+      assert.deepEqual(
+        cleanUpStep(copies, closePinned, keepId, viewTabId),
+        expected,
+      );
+    });
+  }
+});
+
+test("hiddenViews", async (t) => {
+  const viewUrl = "moz-extension://abc/view/index.html";
+  const view = (overrides = {}) => makeTab({ url: viewUrl, ...overrides });
+  const cases = [
+    {
+      name: "a lone view",
+      tabs: [view(), makeTab()],
+      hidden: [0],
+    },
+    {
+      name: "a lone pinned view",
+      tabs: [view({ pinned: true })],
+      hidden: [0],
+    },
+    { name: "two unpinned views", tabs: [view(), view()], hidden: [] },
+    {
+      name: "this pinned view and an unpinned one",
+      tabs: [view({ pinned: true }), view()],
+      hidden: [],
+    },
+    {
+      name: "this pinned view and a pinned one",
+      tabs: [view({ pinned: true }), view({ pinned: true })],
+      hidden: [],
+    },
+    {
+      name: "this unpinned view and a pinned one",
+      tabs: [view(), view({ pinned: true })],
+      hidden: [0],
+    },
+    {
+      name: "this unpinned view and a pinned one with a fragment",
+      tabs: [view(), makeTab({ url: `${viewUrl}#x`, pinned: true })],
+      hidden: [0],
+    },
+    {
+      name: "this unpinned view, a pinned one and an unpinned one",
+      tabs: [view(), view({ pinned: true }), view()],
+      hidden: [0],
+    },
+    {
+      name: "unpinned and pinned views, but not this one",
+      tabs: [view(), view({ pinned: true })],
+      viewTabId: -1,
+      hidden: [],
+    },
+  ];
+  for (const { name, tabs, viewTabId = tabs[0].id, hidden } of cases) {
+    await t.test(name, () => {
+      const isHidden = hiddenViews(tabs, viewUrl, viewTabId);
+      assert.deepEqual(
+        tabs.filter(isHidden),
+        hidden.map((i) => tabs[i]),
+      );
+    });
+  }
+});
+
 test("planCleanup", () => {
   const url = "https://example.com/dup";
   const keep = makeTab({ url, lastAccessed: 2 });
@@ -224,5 +339,16 @@ test("planCleanup", () => {
   assert.deepEqual(
     planCleanup(tabs, countUrls(tabs), false),
     new Map([[url, { keep, kept: [], close: [copy] }]]),
+  );
+});
+
+test("planCleanup keeps this Crosstab view", () => {
+  const url = "https://example.com/view";
+  const view = makeTab({ url });
+  const other = makeTab({ url, active: true, lastAccessed: 9 });
+  const tabs = [view, other];
+  assert.deepEqual(
+    planCleanup(tabs, countUrls(tabs), false, view.id),
+    new Map([[url, { keep: view, kept: [], close: [other] }]]),
   );
 });
