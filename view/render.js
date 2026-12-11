@@ -456,7 +456,7 @@ export function renderEmpty() {
  * @typedef {object} CleanUpOptions
  * @property {import("./lib/grouping.js").GroupingContext} context
  * @property {boolean} markUnloaded Whether to dim unloaded tabs.
- * @property {(tab: TabInfo) => boolean} canKeep Whether this copy can be kept instead.
+ * @property {(tab: TabInfo) => string | null} cannotKeep Why this copy cannot be kept instead, if so.
  * @property {(tab: TabInfo) => void} onKeep Keeps this copy instead.
  * @property {(tab: TabInfo) => void} onClose Closes this copy now.
  */
@@ -492,7 +492,7 @@ function cleanUpRow(
   tab,
   role,
   bucket,
-  { context, markUnloaded, canKeep, onKeep, onClose },
+  { context, markUnloaded, cannotKeep, onKeep, onClose },
 ) {
   const classes = ["tab"];
   if (tab.active) {
@@ -519,9 +519,10 @@ function cleanUpRow(
       ],
     ),
   );
-  if (role !== "keep" && !canKeep(tab)) {
+  const reason = role === "keep" ? null : cannotKeep(tab);
+  if (reason) {
     keep.ariaDisabled = "true";
-    keep.title += "\n\nPinned tabs are kept open, see Customize";
+    keep.title += `\n\n${reason}`;
   } else {
     keep.addEventListener("click", () => onKeep(tab));
   }

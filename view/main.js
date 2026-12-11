@@ -618,7 +618,12 @@ function currentCleanUpStep() {
     const copies = shownTabs().filter(
       (tab) => duplicateKey(tab.url) === key && !cleanUp.closing.has(tab.id),
     );
-    const step = cleanUpStep(copies, closePinned(), cleanUp.picks.get(key));
+    const step = cleanUpStep(
+      copies,
+      closePinned(),
+      cleanUp.picks.get(key),
+      state.data.viewTabId,
+    );
     if (step) {
       return { key, copies, step };
     }
@@ -659,8 +664,13 @@ function showCleanUpStep() {
       ...renderCleanUpStep(buckets, step, {
         context: state.data,
         markUnloaded: state.markUnloaded,
-        // Not if only pinned copies, which stay open, would be left to close.
-        canKeep: (tab) => cleanUpStep(copies, closePinned(), tab.id) !== null,
+        cannotKeep: (tab) =>
+          step.keep.id === state.data.viewTabId
+            ? "This Crosstab tab stays open"
+            : // Only pinned copies, which stay open, would be left to close.
+              cleanUpStep(copies, closePinned(), tab.id) === null
+              ? "Pinned tabs are kept open, see Customize"
+              : null,
         onKeep: (tab) => {
           cleanUp.picks.set(key, tab.id);
           showCleanUpStep();
@@ -827,7 +837,8 @@ function render({ fresh = false } = {}) {
     (groups ? `, ${plural(groups, "group")}` : "");
   $duplicates.hidden = !duplicates;
   $duplicates.textContent = plural(duplicates, "duplicate");
-  const closable = planCleanup(tabs, data.urlCounts, closePinned()).size > 0;
+  const closable =
+    planCleanup(tabs, data.urlCounts, closePinned(), data.viewTabId).size > 0;
   $duplicates.ariaDisabled = String(!closable);
   $duplicates.title = closable
     ? "Close duplicate tabs"
@@ -936,7 +947,12 @@ $searchClear.addEventListener("click", () => {
 $duplicates.addEventListener("click", () => {
   if ($duplicates.ariaDisabled !== "true") {
     openCleanUp([
-      ...planCleanup(shownTabs(), state.data.urlCounts, closePinned()).keys(),
+      ...planCleanup(
+        shownTabs(),
+        state.data.urlCounts,
+        closePinned(),
+        state.data.viewTabId,
+      ).keys(),
     ]);
   }
 });

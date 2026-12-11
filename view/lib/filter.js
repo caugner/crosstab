@@ -43,16 +43,20 @@ export function compareKeep(a, b) {
 
 /**
  * Keeps one of the copies of a URL, by `compareKeep` unless `keepId` picks
- * another, and closes the closable rest.
+ * another, and closes the closable rest. This Crosstab view is always kept.
  *
  * @param {TabInfo[]} copies
  * @param {boolean} closePinned Whether pinned copies may be closed.
  * @param {number} [keepId]
+ * @param {number} [viewTabId] This Crosstab view's tab.
  * @returns {CleanUpStep | null} Null if there is nothing to close.
  */
-export function cleanUpStep(copies, closePinned, keepId) {
+export function cleanUpStep(copies, closePinned, keepId, viewTabId) {
   const sorted = copies.toSorted(compareKeep);
-  const keep = sorted.find((tab) => tab.id === keepId) ?? sorted[0];
+  const keep =
+    sorted.find((tab) => tab.id === viewTabId) ??
+    sorted.find((tab) => tab.id === keepId) ??
+    sorted[0];
   const rest = sorted.filter((tab) => tab !== keep);
   const close = closableTabs(rest, closePinned);
   if (!keep || !close.length) {
@@ -85,18 +89,44 @@ function duplicateSets(tabs, urlCounts) {
  * @param {TabInfo[]} tabs
  * @param {Map<string, number>} urlCounts
  * @param {boolean} closePinned Whether pinned copies may be closed.
+ * @param {number} [viewTabId] This Crosstab view's tab, always kept.
  * @returns {Map<string, CleanUpStep>}
  */
-export function planCleanup(tabs, urlCounts, closePinned) {
+export function planCleanup(tabs, urlCounts, closePinned, viewTabId) {
   /** @type {Map<string, CleanUpStep>} */
   const plan = new Map();
   for (const [key, copies] of duplicateSets(tabs, urlCounts)) {
-    const step = cleanUpStep(copies, closePinned);
+    const step = cleanUpStep(copies, closePinned, undefined, viewTabId);
     if (step) {
       plan.set(key, step);
     }
   }
   return plan;
+}
+
+/**
+ * Crosstab views are listed only when there are several, as duplicates. This
+ * view is not listed either if it is unpinned and another view is pinned:
+ * neither is closed as a duplicate of the other.
+ *
+ * @template {{id?: number, url?: string, pinned: boolean}} T
+ * @param {T[]} tabs
+ * @param {string} viewUrl
+ * @param {number} [viewTabId] This Crosstab view's tab.
+ * @returns {(tab: T) => boolean}
+ */
+export function hiddenViews(tabs, viewUrl, viewTabId) {
+  const views = tabs.filter((tab) => tab.url?.startsWith(viewUrl));
+  if (views.length <= 1) {
+    return (tab) => views.includes(tab);
+  }
+  const current = views.find((tab) => tab.id === viewTabId);
+  const key = duplicateKey(current?.url ?? "");
+  const outranked =
+    current !== undefined &&
+    !current.pinned &&
+    views.some((tab) => tab.pinned && duplicateKey(tab.url ?? "") === key);
+  return (tab) => outranked && tab === current;
 }
 
 export const DUPLICATE_KEYWORD = "is:duplicate";

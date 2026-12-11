@@ -32,6 +32,8 @@ interface TabData {
   /** Window ID to position in the window list. */
   windowOrder: Map<number, number>;
   currentWindowId: number;
+  /** This Crosstab view's tab, if known. */
+  viewTabId?: number;
   tabGroups: Map<number, TabGroupInfo>;
   /** Number of tabs per `duplicateKey()`. */
   urlCounts: Map<string, number>;
