@@ -109,13 +109,18 @@ test("GROUPINGS", async (t) => {
       name: "last accessed",
       groupBy: "lastAccessed",
       tab: { lastAccessed: now - 1000 },
-      expected: { key: "today", label: "Today", order: 0 },
+      expected: {
+        key: "day:2026-06-15",
+        label: "Today",
+        order: -new Date(2026, 5, 15).getTime(),
+        hint: "Jun 15",
+      },
     },
     {
       name: "created, without a recorded timestamp",
       groupBy: "created",
       tab: {},
-      expected: { key: "unknown", label: "Unknown", order: 5 },
+      expected: { key: "unknown", label: "Unknown", order: 1 },
     },
   ];
   for (const { name, groupBy, tab, expected } of cases) {

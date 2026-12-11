@@ -5,7 +5,12 @@ import { dirname } from "node:path";
 import { Builder } from "selenium-webdriver";
 import firefox from "selenium-webdriver/firefox.js";
 
-import { DAY, DEMO_WINDOWS, SCREENSHOTS } from "../listing/listing.js";
+import {
+  DAY,
+  DEMO_NOW,
+  DEMO_WINDOWS,
+  SCREENSHOTS,
+} from "../listing/listing.js";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -23,7 +28,9 @@ const options = new firefox.Options()
     JSON.stringify({ [addonId]: UUID }),
   )
   .setPreference("layout.css.devPixelsPerPx", "1.0")
-  .setPreference("ui.systemUsesDarkTheme", 0);
+  .setPreference("ui.systemUsesDarkTheme", 0)
+  // Sets the first day of the week.
+  .setPreference("intl.accept_languages", "en-US");
 
 const driver = await new Builder()
   .forBrowser("firefox")
@@ -59,7 +66,7 @@ try {
     .setRect({ width: WIDTH + dw, height: HEIGHT + dh });
 
   await driver.manage().setTimeouts({ script: 60_000 });
-  await driver.executeAsyncScript(setupDemo, DEMO_WINDOWS, DAY);
+  await driver.executeAsyncScript(setupDemo, DEMO_WINDOWS, DAY, DEMO_NOW);
   await driver.setContext(firefox.Context.CHROME);
   await driver.executeScript(
     startAudio,
@@ -70,6 +77,8 @@ try {
   await driver.setContext(firefox.Context.CONTENT);
   // The view caches creation times, so reload after faking them.
   await driver.navigate().refresh();
+  // Each screenshot's settings change re-renders with this clock.
+  await driver.executeScript(setClock, DEMO_NOW);
 
   for (const {
     file,
@@ -126,9 +135,10 @@ try {
  *
  * @param {typeof DEMO_WINDOWS} windows
  * @param {number} day
+ * @param {number} now Reference time for the tabs' ages.
  * @param {() => void} done
  */
-async function setupDemo(windows, day, done) {
+async function setupDemo(windows, day, now, done) {
   const sleep = (/** @type {number} */ ms) =>
     new Promise((resolve) => setTimeout(resolve, ms));
   const current = await browser.windows.getCurrent();
@@ -172,7 +182,7 @@ async function setupDemo(windows, day, done) {
         browser.sessions.setTabValue(
           tabIds[j],
           "createdAt",
-          Date.now() - tab.age * day - j * 60_000,
+          now - tab.age * day - j * 60_000,
         ),
       ),
     );
@@ -217,6 +227,20 @@ async function setupDemo(windows, day, done) {
   await browser.tabs.update(self.id ?? -1, { active: true });
   await browser.tabs.discard(unloaded);
   done();
+}
+
+/**
+ * Runs in the Crosstab page: shifts `Date.now()` to start at `now`. It keeps
+ * ticking, as the view uses it for timers too.
+ *
+ * @param {number} now
+ */
+function setClock(now) {
+  // The page's `Date`, not the one of the sandbox running this script.
+  const { Date } = window;
+  const realNow = Date.now;
+  const offset = now - realNow();
+  Date.now = () => realNow() + offset;
 }
 
 /**

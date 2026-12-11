@@ -66,9 +66,12 @@ export const SCREENSHOTS = [
 
 export const DAY = 24 * 60 * 60 * 1000;
 
+/** The view's clock in screenshots (a Friday, local noon), so day and week labels don't change with the capture date. */
+export const DEMO_NOW = new Date(2026, 11, 11, 12).getTime();
+
 /**
- * Demo windows. The first is the one showing Crosstab. `age` (days) sets the
- * recorded creation time. Pinned tabs must not be in a group. Unloaded tabs
+ * Demo windows. The first is the one showing Crosstab. `age` (days before
+ * `DEMO_NOW`) sets the recorded creation time. Pinned tabs must not be in a group. Unloaded tabs
  * must not be the first of a window other than the first, which is active.
  * `audible` tabs are shown as playing audio, without playing any.
  *
