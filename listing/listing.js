@@ -4,10 +4,11 @@ export const ICON = "listing/icon-128.png";
 
 /**
  * View settings per screenshot, in listing order. `drag` shows one window's
- * card (by "Window N") being dragged onto another's, and `customize` opens
- * the Customize panel, and `cleanUp` opens the duplicates dialog.
+ * card (by "Window N") being dragged onto another's, `customize` opens the
+ * Customize panel, `cleanUp` opens the duplicates dialog, and `audio` opens
+ * the panel of tabs playing audio.
  *
- * @type {{file: string, caption: string, settings: Record<string, string>, drag?: {from: number, to: number}, customize?: true, cleanUp?: true}[]}
+ * @type {{file: string, caption: string, settings: Record<string, string>, drag?: {from: number, to: number}, customize?: true, cleanUp?: true, audio?: true}[]}
  */
 export const SCREENSHOTS = [
   {
@@ -55,6 +56,12 @@ export const SCREENSHOTS = [
     settings: { groupBy: "window", sortBy: "order", label: "both" },
     cleanUp: true,
   },
+  {
+    file: "listing/screenshots/8-audio.png",
+    caption: "Find and mute tabs playing audio.",
+    settings: { groupBy: "window", sortBy: "order", label: "title" },
+    audio: true,
+  },
 ];
 
 export const DAY = 24 * 60 * 60 * 1000;
@@ -63,8 +70,9 @@ export const DAY = 24 * 60 * 60 * 1000;
  * Demo windows. The first is the one showing Crosstab. `age` (days) sets the
  * recorded creation time. Pinned tabs must not be in a group. Unloaded tabs
  * must not be the first of a window other than the first, which is active.
+ * `audible` tabs are shown as playing audio, without playing any.
  *
- * @type {{tabs: {url: string, age: number, pinned?: boolean, unloaded?: boolean}[], groups?: {title: string, color: string, tabs: number[]}[]}[]}
+ * @type {{tabs: {url: string, age: number, pinned?: boolean, unloaded?: boolean, audible?: boolean, muted?: boolean}[], groups?: {title: string, color: string, tabs: number[]}[]}[]}
  */
 export const DEMO_WINDOWS = [
   {
@@ -104,6 +112,11 @@ export const DEMO_WINDOWS = [
         unloaded: true,
       },
       { url: "https://blog.mozilla.org/", age: 5 },
+      {
+        url: "https://commons.wikimedia.org/wiki/File:Beethoven_Moonlight_1st_movement.ogg",
+        age: 3,
+        muted: true,
+      },
     ],
     groups: [{ title: "Reading", color: "yellow", tabs: [0, 1, 2] }],
   },
@@ -135,6 +148,7 @@ export const DEMO_WINDOWS = [
       { url: "https://nodejs.org/en", age: 15, unloaded: true },
       { url: "https://www.rust-lang.org/", age: 60, unloaded: true },
       { url: "https://github.com/caugner/crosstab", age: 1 },
+      { url: "https://radio.garden/", age: 0, audible: true },
     ],
     groups: [{ title: "Tooling", color: "purple", tabs: [0, 1, 2] }],
   },
