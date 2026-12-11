@@ -873,9 +873,10 @@ function render({ fresh = false } = {}) {
         expanded,
         urlCounts: data.urlCounts,
         closePinned: closePinned(),
-        closableUrlCounts: closePinned()
-          ? data.urlCounts
-          : countUrls(closableTabs(data.tabs, false)),
+        viewTabId: data.viewTabId,
+        closableUrlCounts: countUrls(
+          closableTabs(data.tabs, closePinned(), data.viewTabId),
+        ),
         onOpen: orReload(focusTab),
         onClose: orReload(closeTabs),
         onCloseCopies: closeCopies,

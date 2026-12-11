@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 
 import { By, until } from "selenium-webdriver";
 
-import { launch } from "./harness.js";
+import { answerConfirm, clickWhenUncovered, launch } from "./harness.js";
 
 /** @type {Awaited<ReturnType<typeof launch>>} */
 let browser;
@@ -84,6 +84,38 @@ test("never closes this view as a duplicate of another view", async () => {
         await inView(
           driver,
           `return (await browser.tabs.query({ url: location.href })).map((tab) => tab.id === view.id);`,
+        )
+      ).join() === "true",
+    10_000,
+  );
+});
+
+test("never closes this view with its card", async () => {
+  const { driver } = browser;
+  const [viewId, otherId] = await inView(
+    driver,
+    `const other = await browser.tabs.create({ url: location.href, active: false });
+    return [view.id, other.id];`,
+  );
+  // Rendered with the new view, not left over from the previous test.
+  await driver.wait(
+    until.elementLocated(By.css(`[data-tab-id="${otherId}"]`)),
+    10_000,
+  );
+  const row = driver.findElement(By.css(`li:has(> [data-tab-id="${viewId}"])`));
+  assert.equal((await row.findElements(By.css("button.close"))).length, 0);
+
+  await clickWhenUncovered(
+    driver,
+    By.css(`.card:has([data-tab-id="${viewId}"]) .close-all`),
+  );
+  assert.match(await answerConfirm(driver, true), /^Close 2 other tabs in /);
+  await driver.wait(
+    async () =>
+      (
+        await inView(
+          driver,
+          `return (await browser.tabs.query({ windowId: view.windowId })).map((tab) => tab.id === view.id);`,
         )
       ).join() === "true",
     10_000,

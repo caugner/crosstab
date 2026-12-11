@@ -11,9 +11,12 @@ export function isDuplicate(tab, urlCounts) {
 /**
  * @param {TabInfo[]} tabs
  * @param {boolean} closePinned Whether pinned tabs may be closed.
+ * @param {number} [viewTabId] This Crosstab view's tab, never closable.
  */
-export function closableTabs(tabs, closePinned) {
-  return closePinned ? tabs : tabs.filter((tab) => !tab.pinned);
+export function closableTabs(tabs, closePinned, viewTabId) {
+  return tabs.filter(
+    (tab) => (closePinned || !tab.pinned) && tab.id !== viewTabId,
+  );
 }
 
 /**
