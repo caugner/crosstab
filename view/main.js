@@ -847,13 +847,15 @@ function render({ fresh = false } = {}) {
         onCloseCopies: closeCopies,
         onToggleMute: toggleMute,
         onToggle: toggleExpanded,
-        mergeSource:
+        cardWindow:
           groupBy === "window"
             ? (bucket) => {
                 const windowId = Number(bucket.key);
                 return mergeTargets(windowId).length ? windowId : undefined;
               }
             : null,
+        // A window merge also moves the tabs the search hides.
+        mergeable: !state.query,
         mergeMenu: $mergeMenu,
         onMergeMenu: openMergeMenu,
       },
