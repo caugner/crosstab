@@ -158,17 +158,17 @@ export function canMergeWindows(windows, sourceWindowId, targetWindowId) {
 }
 
 /**
- * Moves one window's tabs into another as they are, with a snapshot of only
- * these two windows, so undoing leaves other windows alone.
+ * Moves one window's tabs (or only the given ones) into another as they are,
+ * with a snapshot of only these two windows, so undoing leaves others alone.
  *
  * @param {LayoutWindow[]} windows
  * @param {browser.tabGroups.TabGroup[]} groups
- * @param {{sourceWindowId: number, targetWindowId: number}} options
+ * @param {{sourceWindowId: number, targetWindowId: number, only?: Set<number>}} options
  */
 export function planWindowMerge(
   windows,
   groups,
-  { sourceWindowId, targetWindowId },
+  { sourceWindowId, targetWindowId, only },
 ) {
   const pair = canMergeWindows(windows, sourceWindowId, targetWindowId)
     ? windows.filter(
@@ -178,7 +178,7 @@ export function planWindowMerge(
   return {
     targetWindowId,
     snapshot: snapshotLayout(pair, groups, targetWindowId),
-    ...planMerge(pair, { targetWindowId, asGroups: false }),
+    ...planMerge(pair, { targetWindowId, asGroups: false, only }),
   };
 }
 

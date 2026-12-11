@@ -862,7 +862,8 @@ button.close .pin + .x,
   }
 }
 
-.card.dragging {
+.card.dragging,
+.card li.dragging {
   opacity: 0.5;
 }
 

@@ -272,12 +272,50 @@ test("planWindowMerge", async (t) => {
         snapshot: { targetWindowId: 1, windows: [], groups: [] },
       },
     },
+    {
+      name: "only a pinned tab, after the target's pinned tabs",
+      source: 2,
+      target: 3,
+      only: new Set([20]),
+      expected: {
+        steps: [{ type: "moveTabs", tabIds: [20], index: 1 }],
+        windowCount: 1,
+        tabCount: 1,
+        groupCount: 0,
+        snapshot: {
+          targetWindowId: 3,
+          windows: [windows[1], windows[2]],
+          groups: [{ id: 5, title: "Work", color: "blue", collapsed: true }],
+        },
+      },
+    },
+    {
+      name: "only the tab of a single-tab group, which moves along",
+      source: 2,
+      target: 1,
+      only: new Set([22]),
+      expected: {
+        steps: [{ type: "moveGroup", groupId: 5 }],
+        windowCount: 1,
+        tabCount: 1,
+        groupCount: 1,
+        snapshot: {
+          targetWindowId: 1,
+          windows: [windows[0], windows[1]],
+          groups: [
+            { id: 4, title: "Other", color: "red", collapsed: false },
+            { id: 5, title: "Work", color: "blue", collapsed: true },
+          ],
+        },
+      },
+    },
   ];
-  for (const { name, source, target, expected } of cases) {
+  for (const { name, source, target, only, expected } of cases) {
     await t.test(name, () => {
       const plan = planWindowMerge(windows, groups, {
         sourceWindowId: source,
         targetWindowId: target,
+        only,
       });
       assert.deepEqual(plan, { targetWindowId: target, ...expected });
     });
