@@ -27,8 +27,6 @@ interface TabGroupInfo {
 
 interface TabData {
   tabs: TabInfo[];
-  /** Other windows with the same privacy as the current one, and their tabs. */
-  mergeable: { windows: number; tabs: number; groups: number };
   /** All normal windows, in window-list order. */
   layout: LayoutWindow[];
   /** Window ID to position in the window list. */

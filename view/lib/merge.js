@@ -4,20 +4,31 @@ const COLORS = Object.keys(GROUP_COLORS);
 const NO_GROUP = -1;
 
 /**
- * Steps that move every tab of the windows sharing the target's privacy into
- * the target window, keeping window and tab order.
+ * Steps that move every tab (or only the given ones) of the windows sharing
+ * the target's privacy into the target window, keeping window and tab order.
  *
- * @param {LayoutWindow[]} windows All windows, in window-list order.
- * @param {{targetWindowId: number, viewTabId?: number, asGroups: boolean}} options
+ * @param {LayoutWindow[]} allWindows All windows, in window-list order.
+ * @param {{targetWindowId: number, viewTabId?: number, asGroups: boolean, only?: Set<number>}} options
  * @returns {MergePlan}
  */
-export function planMerge(windows, { targetWindowId, viewTabId, asGroups }) {
+export function planMerge(
+  allWindows,
+  { targetWindowId, viewTabId, asGroups, only },
+) {
+  const windows = only
+    ? allWindows.map((win) =>
+        win.id === targetWindowId ? win : onlyTabs(win, only),
+      )
+    : allWindows;
   const target = windows.find((win) => win.id === targetWindowId);
   if (!target) {
     return { steps: [], windowCount: 0, tabCount: 0, groupCount: 0 };
   }
   const sources = windows.filter(
-    (win) => win.id !== target.id && win.incognito === target.incognito,
+    (win) =>
+      win.id !== target.id &&
+      win.incognito === target.incognito &&
+      win.tabs.length,
   );
 
   /** @type {MergeStep[]} */
@@ -46,7 +57,11 @@ export function planMerge(windows, { targetWindowId, viewTabId, asGroups }) {
   if (asGroups) {
     const ungrouped = target.tabs
       .filter(
-        (tab) => !tab.pinned && tab.groupId === NO_GROUP && tab !== viewTab,
+        (tab) =>
+          !tab.pinned &&
+          tab.groupId === NO_GROUP &&
+          tab !== viewTab &&
+          (!only || only.has(tab.id)),
       )
       .map((tab) => tab.id);
     if (ungrouped.length) {
@@ -99,6 +114,30 @@ export function planMerge(windows, { targetWindowId, viewTabId, asGroups }) {
       .slice(sourceStart)
       .filter((step) => step.type === "group" || step.type === "moveGroup")
       .length,
+  };
+}
+
+/**
+ * The window with only the given tabs. Those of a group that is not wholly
+ * included move on their own, leaving the group behind.
+ *
+ * @param {LayoutWindow} win
+ * @param {Set<number>} only
+ * @returns {LayoutWindow}
+ */
+function onlyTabs(win, only) {
+  const partial = new Set(
+    win.tabs
+      .filter((tab) => tab.groupId !== NO_GROUP && !only.has(tab.id))
+      .map((tab) => tab.groupId),
+  );
+  return {
+    ...win,
+    tabs: win.tabs
+      .filter((tab) => only.has(tab.id))
+      .map((tab) =>
+        partial.has(tab.groupId) ? { ...tab, groupId: NO_GROUP } : tab,
+      ),
   };
 }
 
