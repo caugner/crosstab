@@ -100,29 +100,67 @@ export function planCleanup(tabs, urlCounts, closePinned) {
 }
 
 export const DUPLICATE_KEYWORD = "is:duplicate";
+export const AUDIO_KEYWORD = "is:audio";
 
 /**
- * Splits the `is:duplicate` keyword off a search query.
+ * Whether the tab plays audio or is muted, as Firefox stops reporting muted
+ * tabs as audible.
+ *
+ * @param {TabInfo} tab
+ */
+export function isAudioTab(tab) {
+  return tab.audible || tab.muted;
+}
+
+/** @param {string} query */
+function words(query) {
+  return query.trim().split(/\s+/).filter(Boolean);
+}
+
+/**
+ * Splits the `is:duplicate` and `is:audio` keywords off a search query.
  *
  * @param {string} query
  */
 export function parseQuery(query) {
-  const words = query.trim().split(/\s+/).filter(Boolean);
-  const rest = words.filter((word) => word.toLowerCase() !== DUPLICATE_KEYWORD);
-  return { text: rest.join(" "), duplicatesOnly: rest.length < words.length };
+  const all = words(query);
+  const has = (/** @type {string} */ keyword) =>
+    all.some((word) => word.toLowerCase() === keyword);
+  const rest = all.filter(
+    (word) => ![DUPLICATE_KEYWORD, AUDIO_KEYWORD].includes(word.toLowerCase()),
+  );
+  return {
+    text: rest.join(" "),
+    duplicatesOnly: has(DUPLICATE_KEYWORD),
+    audioOnly: has(AUDIO_KEYWORD),
+  };
+}
+
+/**
+ * Prepends the keyword to the query, unless it is there already.
+ *
+ * @param {string} query
+ * @param {string} keyword
+ */
+export function addKeyword(query, keyword) {
+  const all = words(query);
+  return all.some((word) => word.toLowerCase() === keyword)
+    ? query
+    : [keyword, ...all].join(" ");
 }
 
 /**
  * @param {TabInfo[]} tabs
- * @param {string} query Search text, optionally with `is:duplicate`.
+ * @param {string} query Search text, optionally with keywords.
  * @param {Map<string, number>} urlCounts
  */
 export function filterTabs(tabs, query, urlCounts) {
-  const { text, duplicatesOnly } = parseQuery(query);
+  const { text, duplicatesOnly, audioOnly } = parseQuery(query);
   const needle = text.toLowerCase();
   return tabs.filter(
     (tab) =>
       (!duplicatesOnly || isDuplicate(tab, urlCounts)) &&
+      (!audioOnly || isAudioTab(tab)) &&
       (!needle ||
         tab.title.toLowerCase().includes(needle) ||
         tab.url.toLowerCase().includes(needle)),

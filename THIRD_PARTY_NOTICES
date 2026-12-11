@@ -3,8 +3,10 @@ Crosstab includes the following third-party material.
 ================================================================================
 Lucide (https://lucide.dev)
 
-Used for: the "pin" (https://lucide.dev/icons/pin) and "combine"
-(https://lucide.dev/icons/combine) icons in view/view.css.
+Used for: the "pin" (https://lucide.dev/icons/pin), "combine"
+(https://lucide.dev/icons/combine), "volume-2"
+(https://lucide.dev/icons/volume-2) and "volume-x"
+(https://lucide.dev/icons/volume-x) icons in view/view.css.
 
 ISC License
 

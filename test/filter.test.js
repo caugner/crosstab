@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  addKeyword,
   closableTabs,
   countDuplicates,
   filterTabs,
@@ -18,8 +19,17 @@ test("filterTabs", async (t) => {
   });
   const blog = makeTab({ title: "Blog", url: "https://example.com/MDN" });
   const other = makeTab({ title: "Other", url: "https://example.com/other" });
-  const copy = makeTab({ title: "Copy", url: "https://example.com/other#top" });
-  const tabs = [mdn, blog, other, copy];
+  const copy = makeTab({
+    title: "Copy",
+    url: "https://example.com/other#top",
+    audible: true,
+  });
+  const muted = makeTab({
+    title: "Muted",
+    url: "https://example.org/",
+    muted: true,
+  });
+  const tabs = [mdn, blog, other, copy, muted];
   const urlCounts = countUrls(tabs);
   const cases = [
     { name: "empty query", query: "", expected: tabs },
@@ -43,11 +53,38 @@ test("filterTabs", async (t) => {
       query: "copy is:duplicate",
       expected: [copy],
     },
+    {
+      name: "audio keyword includes muted tabs",
+      query: "is:audio",
+      expected: [copy, muted],
+    },
+    {
+      name: "audio and duplicates",
+      query: "is:audio is:duplicate",
+      expected: [copy],
+    },
     { name: "no match", query: "nope", expected: [] },
   ];
   for (const { name, query, expected } of cases) {
     await t.test(name, () => {
       assert.deepEqual(filterTabs(tabs, query, urlCounts), expected);
+    });
+  }
+});
+
+test("addKeyword", async (t) => {
+  const cases = [
+    { name: "empty query", query: "", expected: "is:audio" },
+    { name: "prepends", query: " mdn ", expected: "is:audio mdn" },
+    {
+      name: "keeps a present keyword, ignoring case",
+      query: "mdn IS:Audio",
+      expected: "mdn IS:Audio",
+    },
+  ];
+  for (const { name, query, expected } of cases) {
+    await t.test(name, () => {
+      assert.equal(addKeyword(query, "is:audio"), expected);
     });
   }
 });

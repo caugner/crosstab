@@ -15,6 +15,8 @@ export function makeTab(overrides = {}) {
     pinned: false,
     lastAccessed: 0,
     incognito: false,
+    audible: false,
+    muted: false,
     ...overrides,
   };
 }

@@ -1,10 +1,12 @@
 import {
+  addKeyword,
+  AUDIO_KEYWORD,
+  isAudioTab,
   closableTabs,
   countDuplicates,
   DUPLICATE_KEYWORD,
   cleanUpStep,
   filterTabs,
-  parseQuery,
   planCleanup,
 } from "./lib/filter.js";
 import {
@@ -17,7 +19,7 @@ import {
   SORTERS,
   windowLabel,
 } from "./lib/grouping.js";
-import { duplicateKey } from "./lib/url.js";
+import { displayUrl, duplicateKey } from "./lib/url.js";
 import { assignColumns, columnCount, rankTabs } from "./lib/layout.js";
 import { canMergeWindows, planMirror } from "./lib/merge.js";
 import { preserveFocus } from "./focus.js";
@@ -27,6 +29,8 @@ import {
   LABEL_MODES,
   PINNED_MODES,
   renderCleanUpStep,
+  favicon,
+  muteButton,
   renderColumns,
   renderEmpty,
 } from "./render.js";
@@ -41,6 +45,7 @@ import {
   prepareWindowMerge,
   runMerge,
   restoreTabs,
+  setMuted,
   showMovedView,
   undoMerge,
 } from "./tabs.js";
@@ -104,6 +109,11 @@ function byId(id, type) {
 const $cards = byId("cards", HTMLElement);
 const $tabCount = byId("tab-count", HTMLElement);
 const $duplicates = byId("duplicates", HTMLButtonElement);
+const $audio = byId("audio", HTMLButtonElement);
+const $audioMenu = byId("audio-menu", HTMLElement);
+const $audioMenuItems = byId("audio-menu-items", HTMLElement);
+const $audioMuteAll = byId("audio-mute-all", HTMLButtonElement);
+const $audioShowList = byId("audio-show-list", HTMLButtonElement);
 const $cleanUpDialog = byId("clean-up-dialog", HTMLDialogElement);
 const $cleanUpProgress = byId("clean-up-progress", HTMLElement);
 const $cleanUpSteps = byId("clean-up-steps", HTMLElement);
@@ -194,6 +204,10 @@ function updateSuggestions() {
   const duplicates = countDuplicates(tabs, urlCounts);
   if (duplicates) {
     suggestions.unshift([DUPLICATE_KEYWORD, duplicates]);
+  }
+  const audioTabs = tabs.filter(isAudioTab).length;
+  if (audioTabs) {
+    suggestions.unshift([AUDIO_KEYWORD, audioTabs]);
   }
   // Skip the rebuild when unchanged, as it would close open suggestions.
   const signature = JSON.stringify(suggestions);
@@ -474,6 +488,60 @@ function orReload(action) {
   };
 }
 
+const toggleMute = orReload((/** @type {TabInfo} */ tab) =>
+  setMuted([tab], !tab.muted),
+);
+
+/** Counts all tabs, not only those shown, so a search doesn't hide it. */
+function renderAudio() {
+  const audioTabs = state.data.tabs.filter(isAudioTab);
+  const muted = audioTabs.filter((tab) => tab.muted).length;
+  const playing = audioTabs.length - muted;
+  $audio.hidden = !audioTabs.length;
+  if (!audioTabs.length) {
+    $audioMenu.hidePopover();
+  }
+  $audio.textContent = [
+    playing || !muted ? `${playing} playing` : "",
+    muted ? `${muted} muted` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  $audio.classList.toggle("muted", !playing);
+  $audio.title = "Show tabs playing audio";
+  $audioMuteAll.hidden = !playing;
+  preserveFocus($audioMenuItems, () =>
+    $audioMenuItems.replaceChildren(...audioTabs.map(audioMenuItem)),
+  );
+}
+
+/** @param {TabInfo} tab */
+function audioMenuItem(tab) {
+  const $open = el(
+    "button",
+    {
+      type: "button",
+      className: "audio-open",
+      title: `Go to ${tab.title || tab.url}`,
+    },
+    favicon(tab),
+    el(
+      "span",
+      { className: "label" },
+      el("span", { className: "title", textContent: tab.title || tab.url }),
+      el("span", { className: "url", textContent: displayUrl(tab.url) }),
+    ),
+  );
+  $open.dataset.focusKey = `audio-open:${tab.id}`;
+  $open.addEventListener("click", () => {
+    $audioMenu.hidePopover();
+    orReload(focusTab)(tab);
+  });
+  const $mute = muteButton(tab, toggleMute);
+  $mute.dataset.focusKey = `audio-mute:${tab.id}`;
+  return el("div", { className: "audio-item" }, $open, $mute);
+}
+
 function closePinned() {
   return state.pinnedTabs === "allow";
 }
@@ -725,6 +793,7 @@ function render({ fresh = false } = {}) {
   );
   state.mirrorParts = toMirrorParts(buckets);
   updateMergeButtons();
+  renderAudio();
   const duplicates = countDuplicates(tabs, data.urlCounts);
   const windows = new Set(tabs.map((tab) => tab.windowId)).size;
   const groups = new Set(
@@ -776,6 +845,7 @@ function render({ fresh = false } = {}) {
         onOpen: orReload(focusTab),
         onClose: orReload(closeTabs),
         onCloseCopies: closeCopies,
+        onToggleMute: toggleMute,
         onToggle: toggleExpanded,
         mergeSource:
           groupBy === "window"
@@ -951,6 +1021,15 @@ function setUpMenu($menu, button) {
   });
 }
 setUpMenu($reorganiseMenu, () => $reorganise);
+setUpMenu($audioMenu, () => $audio);
+$audioMuteAll.addEventListener("click", () => {
+  const playing = state.data.tabs.filter((tab) => tab.audible && !tab.muted);
+  setMuted(playing, true).catch(reportError);
+});
+$audioShowList.addEventListener("click", () => {
+  $audioMenu.hidePopover();
+  setSearch(addKeyword($search.value, AUDIO_KEYWORD));
+});
 
 /** @param {number} windowId */
 function mergeButtonOf(windowId) {
@@ -1030,10 +1109,7 @@ $cleanUpSkip.addEventListener("click", skipCleanUpStep);
 $cleanUpCancel.addEventListener("click", () => $cleanUpDialog.close());
 $cleanUpShowList.addEventListener("click", () => {
   $cleanUpDialog.close();
-  const { text, duplicatesOnly } = parseQuery($search.value);
-  if (!duplicatesOnly) {
-    setSearch(`${DUPLICATE_KEYWORD} ${text}`.trim());
-  }
+  setSearch(addKeyword($search.value, DUPLICATE_KEYWORD));
 });
 $cleanUpDialog.addEventListener("close", () => {
   highlightCleanUpStep();
