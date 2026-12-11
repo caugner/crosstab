@@ -25,6 +25,7 @@ export const PINNED_MODES = ["keep", "allow"];
  * @property {Set<string>} expanded IDs of expanded buckets.
  * @property {Map<string, number>} urlCounts
  * @property {boolean} closePinned Whether pinned tabs can be closed.
+ * @property {number} [viewTabId] This Crosstab view's tab, which cannot be closed.
  * @property {Map<string, number>} closableUrlCounts Like `urlCounts`, but only closable tabs.
  * @property {(tab: TabInfo) => void} onOpen
  * @property {(tabs: TabInfo[]) => void} onClose
@@ -121,7 +122,7 @@ export function favicon(tab) {
  */
 function duplicateBadge(tab, copies, others, onCloseCopies) {
   if (others === 0) {
-    const note = " tabs with this URL, the others are pinned";
+    const note = " tabs with this URL, the others stay open";
     return el(
       "span",
       { className: "dup", title: `${copies}${note}` },
@@ -154,6 +155,7 @@ function tabRow(
     tabGroups,
     urlCounts,
     closePinned,
+    viewTabId,
     closableUrlCounts,
     onOpen,
     onClose,
@@ -213,14 +215,20 @@ function tabRow(
   if (isAudioTab(tab)) {
     li.append(focusable(muteButton(tab, onToggleMute), `mute:${tab.id}`));
   }
-  const closable = closePinned || !tab.pinned;
+  const closable = closableTabs([tab], closePinned, viewTabId).length > 0;
   const key = duplicateKey(tab.url);
   const copies = urlCounts.get(key) ?? 0;
   if (copies > 1) {
     const others = (closableUrlCounts.get(key) ?? 0) - (closable ? 1 : 0);
     li.append(duplicateBadge(tab, copies, others, onCloseCopies));
   }
-  li.append(closable ? closeButton(tab, onClose) : pinMarker());
+  li.append(
+    closable
+      ? closeButton(tab, onClose)
+      : tab.id === viewTabId
+        ? viewMarker(tab)
+        : pinMarker(),
+  );
   return li;
 }
 
@@ -278,6 +286,19 @@ function pinMarker() {
 }
 
 /**
+ * Takes the close button's place on this Crosstab view.
+ *
+ * @param {TabInfo} tab
+ */
+function viewMarker(tab) {
+  return el(
+    "span",
+    { className: "close", title: "This Crosstab tab stays open" },
+    ...(tab.pinned ? [pinIcon()] : []),
+  );
+}
+
+/**
  * @param {Bucket} bucket
  * @param {RenderOptions} options
  * @param {number} [windowId] The window the card shows.
@@ -312,7 +333,7 @@ function cardHeading(bucket, options, windowId) {
     header.title = "Drag onto another window to merge";
     header.append(mergeButton(bucket, windowId, options));
   }
-  const closable = closableTabs(bucket.tabs, closePinned);
+  const closable = closableTabs(bucket.tabs, closePinned, options.viewTabId);
   // Outside the heading, which would otherwise include the button's label.
   header.append(
     closable.length
@@ -350,17 +371,26 @@ function mergeButton(bucket, windowId, { mergeMenu, onMergeMenu }) {
  */
 function closeAllButton(bucket, closable, onClose) {
   const count = closable.length;
-  const kind = count < bucket.tabs.length ? "unpinned " : "";
-  const tabs = `${kind}${count === 1 ? "tab" : "tabs"} in "${bucket.label}"`;
+  const kept = bucket.tabs.filter((tab) => !closable.includes(tab));
+  // Kept open: pinned tabs, unless allowed, and this Crosstab view.
+  const kind = !kept.length
+    ? ""
+    : kept.every((tab) => tab.pinned)
+      ? "unpinned"
+      : "other";
+  const tabs = `${kind ? `${kind} ` : ""}${count === 1 ? "tab" : "tabs"} in "${bucket.label}"`;
   const label =
     count === 1
       ? `Close the ${tabs}`
       : `Close ${kind ? "" : "all "}${count} ${tabs}`;
-  const action = kind
-    ? `Close ${count} unpinned`
-    : count === 1
-      ? "Close tab"
-      : `Close all ${count}`;
+  const action =
+    kind === "unpinned"
+      ? `Close ${count} unpinned`
+      : kind === "other"
+        ? `Close ${count} ${count === 1 ? "other" : "others"}`
+        : count === 1
+          ? "Close tab"
+          : `Close all ${count}`;
   const closeAll = el(
     "button",
     { className: "close close-all", title: label, ariaLabel: label },

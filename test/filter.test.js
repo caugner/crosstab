@@ -117,13 +117,32 @@ test("countUrls ignores internal about: pages", () => {
 test("closableTabs", async (t) => {
   const tab = makeTab();
   const pinned = makeTab({ pinned: true });
+  const view = makeTab();
+  const pinnedView = makeTab({ pinned: true });
   const cases = [
     { name: "keeps pinned tabs", closePinned: false, expected: [tab] },
     { name: "allows pinned tabs", closePinned: true, expected: [tab, pinned] },
+    {
+      name: "keeps this Crosstab view",
+      closePinned: true,
+      tabs: [tab, view],
+      viewTabId: view.id,
+      expected: [tab],
+    },
+    {
+      name: "keeps this pinned Crosstab view if pinned tabs are allowed",
+      closePinned: true,
+      tabs: [pinned, pinnedView],
+      viewTabId: pinnedView.id,
+      expected: [pinned],
+    },
   ];
-  for (const { name, closePinned, expected } of cases) {
+  for (const { name, closePinned, tabs, viewTabId, expected } of cases) {
     await t.test(name, () => {
-      assert.deepEqual(closableTabs([tab, pinned], closePinned), expected);
+      assert.deepEqual(
+        closableTabs(tabs ?? [tab, pinned], closePinned, viewTabId),
+        expected,
+      );
     });
   }
 });
