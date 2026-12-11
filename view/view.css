@@ -85,6 +85,11 @@ h1 img {
   white-space: nowrap;
 }
 
+/* The pills' `display` would otherwise override `hidden`. */
+#count [hidden] {
+  display: none;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
