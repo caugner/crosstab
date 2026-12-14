@@ -92,6 +92,24 @@ const SECTIONINGS = {
 /** Groupings that list tabs per window, where each window's active tab matters. */
 export const PER_WINDOW_GROUPINGS = new Set(["window", "domainWindow"]);
 
+/**
+ * The grouping to use until one is chosen: by domain if all tabs are in one
+ * window, where a single window card would just repeat the tab strip.
+ * Crosstab tabs don't count, as they are listed when there are several.
+ *
+ * @param {readonly {windowId: number, url: string}[]} tabs
+ * @param {string} viewUrl
+ * @returns {string | null} `null` if there are no tabs to decide by.
+ */
+export function defaultGroupBy(tabs, viewUrl) {
+  const windows = new Set(
+    tabs
+      .filter((tab) => !tab.url.startsWith(viewUrl))
+      .map((tab) => tab.windowId),
+  ).size;
+  return windows === 0 ? null : windows === 1 ? "domain" : "window";
+}
+
 /** What to group the tabs outside tab groups by, when grouped by tab group. */
 export const UNGROUPED_BY = ["none", "window", "domain", "domainWindow"];
 

@@ -25,6 +25,7 @@ Clicking the toolbar button opens Crosstab, or moves it into the current window 
 - Tabs in private windows are listed (if the extension is allowed there) and their window is marked "(Private)".
 - Unloaded tabs (for example restored with the session, or unloaded by Firefox) are dimmed, which can be turned off under Customize.
 - Group by, Ungrouped tabs, Sort by, Display, Pinned tabs, and Mark unloaded tabs are remembered. Search resets when the page reloads.
+- Until you choose a grouping, tabs are grouped by window, or by domain if they are all in one window.
 - Crosstab collects no data. It needs the `tabs`, `tabGroups`, and `sessions` permissions.
 
 ## Development

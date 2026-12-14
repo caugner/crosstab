@@ -10,6 +10,10 @@ let browser;
 
 before(async () => {
   browser = await launch();
+  // Its window card holds both views, which a domain card would not.
+  await browser.driver.executeScript(
+    "localStorage.setItem('groupBy', 'window')",
+  );
   await browser.setUp([{ tabs: ["other"] }]);
 });
 after(() => browser?.close());
