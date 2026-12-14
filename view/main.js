@@ -842,7 +842,13 @@ function render({ fresh = false } = {}) {
   state.matching = state.query ? new Set(tabs.map((tab) => tab.id)) : null;
   updateMergeButtons();
   renderAudio();
-  const duplicates = countDuplicates(tabs, data.urlCounts);
+  // Duplicated URLs with a visible tab to close, as the dialog steps through.
+  const duplicates = planCleanup(
+    tabs,
+    data.urlCounts,
+    closePinned(),
+    data.viewTabId,
+  ).size;
   const windows = new Set(tabs.map((tab) => tab.windowId)).size;
   const groups = new Set(
     tabs.map((tab) => tab.groupId).filter((id) => data.tabGroups.has(id)),
@@ -852,13 +858,6 @@ function render({ fresh = false } = {}) {
     (groups ? `, ${plural(groups, "group")}` : "");
   $duplicates.hidden = !duplicates;
   $duplicates.textContent = plural(duplicates, "duplicate");
-  const closable =
-    planCleanup(tabs, data.urlCounts, closePinned(), data.viewTabId).size > 0;
-  $duplicates.ariaDisabled = String(!closable);
-  $duplicates.title = closable
-    ? "Close duplicate tabs"
-    : "Pinned tabs are kept open, see Customize";
-
   if (!buckets.length) {
     state.layout = null;
     showCards([renderEmpty()]);
@@ -961,16 +960,14 @@ $searchClear.addEventListener("click", () => {
   $search.focus();
 });
 $duplicates.addEventListener("click", () => {
-  if ($duplicates.ariaDisabled !== "true") {
-    openCleanUp([
-      ...planCleanup(
-        shownTabs(),
-        state.data.urlCounts,
-        closePinned(),
-        state.data.viewTabId,
-      ).keys(),
-    ]);
-  }
+  openCleanUp([
+    ...planCleanup(
+      shownTabs(),
+      state.data.urlCounts,
+      closePinned(),
+      state.data.viewTabId,
+    ).keys(),
+  ]);
 });
 for (const [$select, key] of /** @type {const} */ ([
   [$groupBy, "groupBy"],

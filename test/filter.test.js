@@ -104,6 +104,36 @@ test("countDuplicates counts tabs sharing a URL up to the fragment", () => {
   assert.equal(countDuplicates(tabs.slice(0, 1), urlCounts), 1);
 });
 
+test("planCleanup has one step per URL with a visible tab to close", () => {
+  const a = [
+    makeTab({ url: "https://a.test/#x" }),
+    makeTab({ url: "https://a.test/#y" }),
+    makeTab({ url: "https://a.test/" }),
+  ];
+  const b = [
+    makeTab({ url: "https://b.test/" }),
+    makeTab({ url: "https://b.test/" }),
+  ];
+  const pinned = [
+    makeTab({ url: "https://c.test/", pinned: true }),
+    makeTab({ url: "https://c.test/", pinned: true }),
+  ];
+  const all = [...a, ...b, ...pinned, makeTab({ url: "https://d.test/" })];
+  const urlCounts = countUrls(all);
+  const cases = [
+    { name: "tabs per set do not matter", tabs: all, expected: 2 },
+    {
+      name: "a search showing one copy",
+      tabs: [a[0], b[0], b[1]],
+      expected: 1,
+    },
+  ];
+  for (const { name, tabs, expected } of cases) {
+    assert.equal(planCleanup(tabs, urlCounts, false).size, expected, name);
+  }
+  assert.equal(planCleanup(all, urlCounts, true).size, 3, "pinned closable");
+});
+
 test("countUrls ignores internal about: pages", () => {
   const tabs = [
     makeTab({ url: "about:newtab" }),
