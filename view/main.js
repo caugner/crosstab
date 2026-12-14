@@ -11,6 +11,7 @@ import {
 } from "./lib/filter.js";
 import {
   countUrls,
+  defaultGroupBy,
   domainOptions,
   GROUPINGS,
   groupTabs,
@@ -23,7 +24,7 @@ import { displayUrl, duplicateKey } from "./lib/url.js";
 import { assignColumns, columnCount, rankTabs } from "./lib/layout.js";
 import { canMergeWindows, planMerge, planMirror } from "./lib/merge.js";
 import { preserveFocus } from "./focus.js";
-import { readChoice, readFlag } from "./lib/settings.js";
+import { hasChoice, readChoice, readFlag } from "./lib/settings.js";
 import {
   el,
   LABEL_MODES,
@@ -49,6 +50,7 @@ import {
   setMuted,
   showMovedView,
   undoMerge,
+  VIEW_URL,
 } from "./tabs.js";
 
 const COLUMN_MIN_WIDTH = 300;
@@ -154,6 +156,12 @@ let drag = /** @type {{windowId: number, tabId?: number} | null} */ (null);
 /** Set while merging one window into another, which then renders once, animated. */
 let merging = false;
 let renderPending = false;
+/** Until a grouping is chosen, the first load picks one, without storing it. */
+let groupByUnchosen = !hasChoice(
+  localStorage,
+  "groupBy",
+  Object.keys(GROUPINGS),
+);
 /** The window whose "Merge into" menu is open. */
 let mergeMenuSourceId = /** @type {number | null} */ (null);
 
@@ -179,6 +187,13 @@ async function load(show) {
     return;
   }
   state.data = data;
+  if (groupByUnchosen) {
+    const groupBy = defaultGroupBy(data.tabs, VIEW_URL);
+    if (groupBy) {
+      state.groupBy = $groupBy.value = groupBy;
+      groupByUnchosen = false;
+    }
+  }
   updateSuggestions();
   const showNow = pendingShow ?? render;
   pendingShow = null;
@@ -967,6 +982,9 @@ for (const [$select, key] of /** @type {const} */ ([
   $select.addEventListener("change", () => {
     state[key] = $select.value;
     localStorage.setItem(key, $select.value);
+    if (key === "groupBy") {
+      groupByUnchosen = false;
+    }
     renderFresh();
   });
 }

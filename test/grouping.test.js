@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import {
   countBy,
+  defaultGroupBy,
   domainOptions,
   GROUP_COLORS,
   GROUPINGS,
@@ -593,4 +594,30 @@ test("groupTabs by tab group, ungrouped by", async (t) => {
       groupTabs(tabs(), options, CONTEXT).map((bucket) => bucket.id),
     );
   });
+});
+
+test("defaultGroupBy", async (t) => {
+  const viewUrl = "moz-extension://id/view/index.html";
+  const cases = [
+    { name: "no tabs", windowIds: [], expected: null },
+    { name: "one tab", windowIds: [1], expected: "domain" },
+    { name: "one window", windowIds: [1, 1, 1], expected: "domain" },
+    { name: "two windows", windowIds: [1, 2, 1], expected: "window" },
+    {
+      name: "other window with only a Crosstab tab",
+      windowIds: [1, 1],
+      viewWindowIds: [1, 2],
+      expected: "domain",
+    },
+    { name: "only Crosstab tabs", viewWindowIds: [1, 2], expected: null },
+  ];
+  for (const { name, windowIds = [], viewWindowIds = [], expected } of cases) {
+    await t.test(name, () => {
+      const tabs = [
+        ...windowIds.map((windowId) => ({ windowId, url: "https://a.test" })),
+        ...viewWindowIds.map((windowId) => ({ windowId, url: viewUrl })),
+      ];
+      assert.equal(defaultGroupBy(tabs, viewUrl), expected);
+    });
+  }
 });

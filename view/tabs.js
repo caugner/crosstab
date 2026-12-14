@@ -8,7 +8,7 @@ import {
   snapshotLayout,
 } from "./lib/merge.js";
 
-const VIEW_URL = browser.runtime.getURL("view/index.html");
+export const VIEW_URL = browser.runtime.getURL("view/index.html");
 
 /** Creation timestamps never change once set, so fetch each only once. */
 const createdAtCache = new Map();
