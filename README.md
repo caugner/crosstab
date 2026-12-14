@@ -4,7 +4,7 @@ A Firefox extension that shows all open tabs across windows on one page, so you 
 
 ## Features
 
-- **Group by** window, domain, domain + window, tab group, loaded state, last accessed, or created (Today, Yesterday, Last 7 days, Last 30 days, Older). Grouped by tab group, pinned tabs get their own card, and **Ungrouped tabs** splits the tabs outside tab groups by window, domain, or both.
+- **Group by** window, domain, domain + window, tab group, loaded state, last accessed, or created (each day back to the same weekday last week, then by calendar week for a month, then by month). Grouped by tab group, pinned tabs get their own card, and **Ungrouped tabs** splits the tabs outside tab groups by window, domain, or both.
 - **Sort by** recent activity, tab order, title, or URL, and **display** the title, URL, or both.
 - **Search** by title or URL, with open domains suggested as you type. `is:duplicate` shows only duplicates, and `is:audio` only tabs playing audio or muted.
 - **Duplicates** (same URL, ignoring the `#fragment`) get a duplicate badge with the number of copies. `about:` pages are not counted. Clicking a badge, or the duplicates count in the header, opens a dialog that goes through each duplicated URL (matching the search) and suggests which copy to keep: pinned, then in a tab group, then the active tab of a window, then loaded, then most recently used. The Crosstab tab in use is always kept, unless it is unpinned and another Crosstab tab is pinned: then neither counts as a duplicate. Choose another copy to keep, close all others or a single one, or skip the URL. **Undo** reopens the tabs closed this way.
