@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.11.0](https://github.com/caugner/crosstab/compare/crosstab-v0.10.0...crosstab-v0.11.0) (2026-12-14)
+
+
+### Features
+
+* **view:** count duplicated URLs with tabs to close in header ([#100](https://github.com/caugner/crosstab/issues/100)) ([19124b1](https://github.com/caugner/crosstab/commit/19124b1c45005eaf8002a4b9c9f6082dfbd6617a))
+* **view:** group by domain by default with one window ([#98](https://github.com/caugner/crosstab/issues/98)) ([76d9775](https://github.com/caugner/crosstab/commit/76d9775cae7418afd7130b552796a1316caec7d1))
+* **view:** group recent tabs by day, then week + month ([#97](https://github.com/caugner/crosstab/issues/97)) ([19f6eca](https://github.com/caugner/crosstab/commit/19f6ecaa9c6b0154a033aff81c5078b332e9e5ca))
+
 ## [0.10.0](https://github.com/caugner/crosstab/compare/crosstab-v0.9.0...crosstab-v0.10.0) (2026-12-11)
 
 
