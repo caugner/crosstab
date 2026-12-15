@@ -134,6 +134,18 @@ test("planCleanup has one step per URL with a visible tab to close", () => {
   assert.equal(planCleanup(all, urlCounts, true).size, 3, "pinned closable");
 });
 
+test("countUrls counts private and normal tabs separately", () => {
+  const url = "https://a.test/";
+  const tabs = [
+    makeTab({ url }),
+    makeTab({ url, incognito: true }),
+    makeTab({ url, incognito: true }),
+  ];
+  const urlCounts = countUrls(tabs);
+  assert.equal(urlCounts.get(url), 1);
+  assert.equal(countDuplicates(tabs, urlCounts), 2);
+});
+
 test("countUrls ignores internal about: pages", () => {
   const tabs = [
     makeTab({ url: "about:newtab" }),
@@ -361,6 +373,21 @@ test("hiddenViews", async (t) => {
       name: "this unpinned view, a pinned one and an unpinned one",
       tabs: [view(), view({ pinned: true }), view()],
       hidden: [0],
+    },
+    {
+      name: "a normal and a private view",
+      tabs: [view(), view({ incognito: true })],
+      hidden: [0, 1],
+    },
+    {
+      name: "two normal views and a private one",
+      tabs: [view(), view(), view({ incognito: true })],
+      hidden: [2],
+    },
+    {
+      name: "this unpinned view and a pinned one in the other mode",
+      tabs: [view(), view(), view({ pinned: true, incognito: true })],
+      hidden: [2],
     },
     {
       name: "unpinned and pinned views, but not this one",

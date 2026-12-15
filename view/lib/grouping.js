@@ -309,7 +309,7 @@ function bucketsOf(sorted, groupBy, context) {
 export function countUrls(tabs) {
   return countBy(
     tabs.filter((tab) => !tab.url.startsWith("about:")),
-    (tab) => duplicateKey(tab.url),
+    duplicateKey,
   );
 }
 

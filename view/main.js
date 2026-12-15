@@ -585,7 +585,7 @@ function closePinned() {
 
 /** @param {TabInfo} tab */
 function closeCopies(tab) {
-  openCleanUp([duplicateKey(tab.url)]);
+  openCleanUp([duplicateKey(tab)]);
 }
 
 /** The duplicated URLs the clean-up dialog steps through. */
@@ -631,7 +631,7 @@ function currentCleanUpStep() {
   while (cleanUp.index < cleanUp.keys.length) {
     const key = cleanUp.keys[cleanUp.index];
     const copies = shownTabs().filter(
-      (tab) => duplicateKey(tab.url) === key && !cleanUp.closing.has(tab.id),
+      (tab) => duplicateKey(tab) === key && !cleanUp.closing.has(tab.id),
     );
     const step = cleanUpStep(
       copies,

@@ -12,12 +12,15 @@ export function domainOf(url) {
 }
 
 /**
- * Tabs count as duplicates if their URLs match ignoring the fragment.
+ * Tabs count as duplicates if their URLs match ignoring the fragment, and
+ * they are in the same (private or normal) mode.
  *
- * @param {string} url
+ * @param {{url?: string, incognito?: boolean}} tab
  */
-export function duplicateKey(url) {
-  return url.split("#", 1)[0];
+export function duplicateKey({ url = "", incognito = false }) {
+  const key = url.split("#", 1)[0];
+  // URLs have no spaces, so this cannot match a normal tab's key.
+  return incognito ? `private ${key}` : key;
 }
 
 /**
