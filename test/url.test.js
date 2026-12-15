@@ -37,18 +37,27 @@ test(
   ]),
 );
 
-test(
-  "duplicateKey",
-  table(duplicateKey, [
-    { input: "https://example.com/a", expected: "https://example.com/a" },
-    { input: "https://example.com/a#b", expected: "https://example.com/a" },
+test("duplicateKey", async (t) => {
+  const cases = [
+    { url: "https://example.com/a", expected: "https://example.com/a" },
+    { url: "https://example.com/a#b", expected: "https://example.com/a" },
     {
-      input: "https://example.com/a?q=1#b#c",
+      url: "https://example.com/a?q=1#b#c",
       expected: "https://example.com/a?q=1",
     },
-    { input: "", expected: "" },
-  ]),
-);
+    { url: "", expected: "" },
+    {
+      url: "https://example.com/a#b",
+      incognito: true,
+      expected: "private https://example.com/a",
+    },
+  ];
+  for (const { url, incognito = false, expected } of cases) {
+    await t.test(`${url || "(empty)"}${incognito ? " (private)" : ""}`, () => {
+      assert.equal(duplicateKey({ url, incognito }), expected);
+    });
+  }
+});
 
 test(
   "displayUrl",

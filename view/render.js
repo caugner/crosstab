@@ -216,7 +216,7 @@ function tabRow(
     li.append(focusable(muteButton(tab, onToggleMute), `mute:${tab.id}`));
   }
   const closable = closableTabs([tab], closePinned, viewTabId).length > 0;
-  const key = duplicateKey(tab.url);
+  const key = duplicateKey(tab);
   const copies = urlCounts.get(key) ?? 0;
   if (copies > 1) {
     const others = (closableUrlCounts.get(key) ?? 0) - (closable ? 1 : 0);

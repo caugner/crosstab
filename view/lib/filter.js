@@ -5,7 +5,7 @@ import { duplicateKey } from "./url.js";
  * @param {Map<string, number>} urlCounts
  */
 export function isDuplicate(tab, urlCounts) {
-  return (urlCounts.get(duplicateKey(tab.url)) ?? 0) > 1;
+  return (urlCounts.get(duplicateKey(tab)) ?? 0) > 1;
 }
 
 /**
@@ -79,7 +79,7 @@ function duplicateSets(tabs, urlCounts) {
   const sets = new Map();
   for (const tab of tabs) {
     if (isDuplicate(tab, urlCounts)) {
-      const key = duplicateKey(tab.url);
+      const key = duplicateKey(tab);
       sets.set(key, [...(sets.get(key) ?? []), tab]);
     }
   }
@@ -108,11 +108,11 @@ export function planCleanup(tabs, urlCounts, closePinned, viewTabId) {
 }
 
 /**
- * Crosstab views are listed only when there are several, as duplicates. This
- * view is not listed either if it is unpinned and another view is pinned:
- * neither is closed as a duplicate of the other.
+ * Crosstab views are listed only when there are several in the same mode, as
+ * duplicates. This view is not listed either if it is unpinned and another
+ * view is pinned: neither is closed as a duplicate of the other.
  *
- * @template {{id?: number, url?: string, pinned: boolean}} T
+ * @template {{id?: number, url?: string, pinned: boolean, incognito: boolean}} T
  * @param {T[]} tabs
  * @param {string} viewUrl
  * @param {number} [viewTabId] This Crosstab view's tab.
@@ -120,16 +120,18 @@ export function planCleanup(tabs, urlCounts, closePinned, viewTabId) {
  */
 export function hiddenViews(tabs, viewUrl, viewTabId) {
   const views = tabs.filter((tab) => tab.url?.startsWith(viewUrl));
-  if (views.length <= 1) {
-    return (tab) => views.includes(tab);
-  }
+  const lone = views.filter(
+    (view) =>
+      views.filter((tab) => tab.incognito === view.incognito).length < 2,
+  );
   const current = views.find((tab) => tab.id === viewTabId);
-  const key = duplicateKey(current?.url ?? "");
   const outranked =
     current !== undefined &&
     !current.pinned &&
-    views.some((tab) => tab.pinned && duplicateKey(tab.url ?? "") === key);
-  return (tab) => outranked && tab === current;
+    views.some(
+      (tab) => tab.pinned && duplicateKey(tab) === duplicateKey(current),
+    );
+  return (tab) => lone.includes(tab) || (outranked && tab === current);
 }
 
 export const DUPLICATE_KEYWORD = "is:duplicate";
